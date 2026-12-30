@@ -116473,7 +116473,7 @@ function hit(x,y,z){
  return '';
 }
 const pos=new Vec3(...home), vel=new Vec3(), body=new Quat(), view=new Quat(), tilt=new Quat(), omega=new Vec3(),rot=new Quat(),up=new Vec3(0,1,0);
-let angle=6,armed=false,released=false,acc=0,mode='menu',lastHUD=0,throttle=0,rate=690,reason='',fps=0;
+let angle=20,armed=false,released=false,acc=0,mode='menu',lastHUD=0,throttle=0,rate=690,reason='',fps=0;
 let punch=.65,washGain=.45,wash=0,clock=0,impact=0,catchEnergy=0;
 const shake=new Quat();
 function reset(){
@@ -116702,7 +116702,7 @@ function applyTune(){
  let t={};try{t=JSON.parse(localStorage.getItem(tuneKey())||'{}')||{}}catch{}
  const bound=(v,a,b,d)=>Number.isFinite(v)?clamp(v,a,b):d;
  rate=bound(t.rate,200,1100,800);punch=bound(t.punch,0,1,.80);washGain=bound(t.washGain,0,1,.15);
- angle=bound(t.angle,0,60,6);tilt.setFromEulerAngles(angle,0,0);
+ angle=bound(t.angle,0,60,20);tilt.setFromEulerAngles(angle,0,0);
 }
 function saveTune(){try{localStorage.setItem(tuneKey(),JSON.stringify({rate,punch,washGain,angle}))}catch{}}
 function compatible(p,g){
