@@ -116334,6 +116334,22 @@ html:not(.o4fish) #fpv .pair i{top:64%;height:19%;width:13%}
 @media(max-height:820px){#fpv #setup main:has(#fly){margin-block:7px}#fpv #setup main:has(#fly) h1{font-size:clamp(34px,7vh,60px);margin-bottom:14px}#fpv #setup main:has(#fly) .stack{gap:7px}#fpv #setup main:has(#fly) .panel{min-height:62px;padding:9px 16px}#fpv #setup main:has(#rates) .stack{gap:6px}}
 @media(max-height:680px){#fpv #raceBoard{padding:7px 10px;top:8px}#fpv #raceBoard div{line-height:16px}#fpv #hud.racing #batteryOSD{transform:translateY(126px)}#fpv #setup main:has(#fly) .stack{gap:5px}}
 @media(max-width:890px){#fpv #raceClock{width:210px;top:62px;padding:6px 8px}#fpv #raceNow{font-size:19px}#fpv #racePB{font-size:11px}#fpv #hud.racing #armed,#fpv #raceFlash{top:121px}#fpv #raceBoard div b{max-width:65px}}
+#fpv #raceOptions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px}
+#fpv #raceOptions[hidden],#fpv #courseAA[hidden]{display:none}
+#fpv #raceOptions #raceInfo{text-align:left;line-height:1.35}
+#fpv #raceOptions #courseAA{display:flex;align-items:center;gap:8px;padding:3px 1px;min-height:26px;background:none;border:0;color:#e3eeee;font:600 12px "Segoe UI",sans-serif;white-space:nowrap}
+#fpv #courseAA i{width:30px;height:17px;border-radius:20px;background:#627075;display:block;padding:3px;box-sizing:border-box}
+#fpv #courseAA i:before{content:'';display:block;width:11px;height:11px;border-radius:50%;background:#fff;transition:transform .12s}
+#fpv #courseAA[aria-pressed=true] i{background:var(--lime)}
+#fpv #courseAA[aria-pressed=true] i:before{transform:translateX(13px);background:#142016}
+#fpv .raceStats{display:grid;text-align:right;line-height:1.04;gap:2px}
+#fpv #raceDelta{font:700 13px/1 Consolas,monospace}
+#fpv #raceClock[data-pace=ahead],#fpv #raceFlash[data-pace=ahead]{--split:#60ffa3}
+#fpv #raceClock[data-pace=behind],#fpv #raceFlash[data-pace=behind]{--split:#ff787c}
+#fpv #raceNow,#fpv #raceDelta{color:var(--split,#f6fbfb)}
+#fpv #raceFlash{color:var(--split,var(--lime))}
+#fpv #raceStrip i{background:var(--split,var(--lime))}
+@media(max-width:890px){#fpv #raceDelta{font-size:11px}}
 `;document.head.append(cs);
 // World units in PlayCanvas. Body +Y up, -Z forward. Pitch up positive.
 const scale=.15, radius=.018, home=[2.897,-.032,-3.53], heading=137.42;
@@ -116529,7 +116545,12 @@ function tick(dt,u){
  const baseThrust=9.81*5.2*motor*(.48+.52*motor+punch*.55*Math.max(0,motor-.302))*peakScale;
  // Trim only the net punch above 68%. Same gravity, low-stick thrust and coast.
  const boost=1-.20*top*top*(2-top);
- const thrust=top>0 ? 9.81+(baseThrust-9.81)*boost : baseThrust;
+ const nominal=top>0 ? 9.81+(baseThrust-9.81)*boost : baseThrust;
+ // Catch only: ramp out before levelling off. Thrust still follows the body axis.
+ const drop=clamp((-vel.y-3.5)/6,0,1);
+ const demand=clamp((throttle-.43)/.32,0,1);
+ const upright=clamp((up.y-.45)/.45,0,1);
+ const thrust=nominal*(1+.06*drop*drop*(3-2*drop)*demand*demand*(3-2*demand)*upright);
  // Extra downward acceleration fades out below hover. Preserve steady hover and peak thrust.
  const chop=clamp(1-throttle/.30,0,1);
  const gravity=9.81+1.40*chop*chop*(3-2*chop);
@@ -117239,73 +117260,268 @@ const circuit=(()=>{
 // Bake guide segments once. Draw just the upcoming sectors after the transparent park.
 function buildCourse(app,gates,point){
  const parent=new Entity('Boslus',app);app.root.addChild(parent);
- const ice=[66,216,255],lime=[207,255,43],white=[246,255,255];
- function batch(label,build){
-  const vertices=[],colors=[],indices=[];
-  const face=(a,b,c,d,col,alpha)=>{
-   const start=vertices.length/3;
-   for(const v of [a,b,c,d]){vertices.push(...v);colors.push(...col,alpha)}
-   indices.push(start,start+1,start+2,start,start+2,start+3);
-  };
-  build(face);
+ // One hollow mesh per visible gate. Filter both boundaries of each stroke over
+ // the projected pixel footprint, including thin lines and the direction chevron.
+ function gate(on){
+  const inner=.167,outer=.281;
+  const vertices=[],indices=[];
+  for(const size of [inner,outer])for(const x of [-1,1])for(const y of [-1,1])vertices.push(x*size,y*size,0);
+  for(const [a,b] of [[0,1],[1,3],[3,2],[2,0]])indices.push(a,b,b+4,a,b+4,a+4);
+  if(on){vertices.push(-.095,outer,0,.095,outer,0,.095,.35,0,-.095,.35,0);indices.push(8,9,10,8,10,11)}
   const mesh=new Mesh(app.graphicsDevice);
-  mesh.setPositions(new Float32Array(vertices));mesh.setColors32(new Uint8Array(colors));mesh.setIndices(new Uint16Array(indices));mesh.update();
-  const mat=new StandardMaterial();
-  mat.useLighting=false;mat.useSkybox=false;mat.diffuse.set(0,0,0);mat.emissive.set(1,1,1);
-  mat.emissiveVertexColor=true;mat.opacityVertexColor=true;mat.opacityVertexColorChannel='a';
-  mat.blendType=2;mat.depthWrite=false;mat.cull=0;mat.update();
-  const e=new Entity(label,app);
-  const instance=new MeshInstance(mesh,mat);
-  instance.calculateSortDistance=()=>label==='Boslus · active'?-103:-102;
-  e.addComponent('render',{meshInstances:[instance],castShadows:false,receiveShadows:false});
-  parent.addChild(e);return e;
- }
- function gate(face,g,on){
-  const r=g.r,col=on?lime:ice;
-  const xyz=(u,v)=>[g.x+g.nz*u,g.y+v,g.z-g.nx*u];
-  const rect=(l,b,h,t,c,a)=>face(xyz(l,b),xyz(h,b),xyz(h,t),xyz(l,t),c,a);
-  const strip=(inner,outer,c,a)=>{
-   for(const k of [-1,1]){
-    rect(-outer,k*inner,outer,k*outer,c,a);
-    rect(k*inner,-inner,k*outer,inner,c,a);
-   }
-  };
-  strip(r,r+.033,col,on?190:104);
-  strip(r+.033,r+.041,col,on?95:52);
-  strip(r,r+.0055,white,on?255:195);
-  strip(r+.029,r+.033,col,on?246:172);
-  for(const k of [-1,1])for(const j of [-1,1]){
-   rect(k*r,j*r,k*(r+.032),j*(r-.048),col,225);
-   rect(k*r,j*r,k*(r-.048),j*(r+.032),col,225);
-  }
-  if(on){
-   const h=r+.048;
-   for(const k of [-1,1])face(xyz(0,h),xyz(.065*k,h+.046),xyz(.065*k,h+.066),xyz(0,h+.022),lime,255);
-  }
- }
- const preview=gates.map((g,i)=>batch('Gate '+(i+1),face=>gate(face,g,false)));
- const target=batch('Boslus · active',face=>gate(face,{x:0,y:0,z:0,nx:0,nz:1,r:scale*1.35},true));
- const segments=gates.map((_,i)=>batch('Route '+(i+1),face=>{
-   const a=gates[i],b=gates[(i+1)%gates.length];
-   const num=Math.max(6,Math.round(Math.hypot(a.x-b.x,a.z-b.z)/.115));
-   for(let j=0;j<num;j++){
-    const t=(j+.5)/num,p=point(i,t),q=point(i,t+.015);
-    const l=Math.hypot(q.x-p.x,q.z-p.z),dx=(q.x-p.x)/l,dz=(q.z-p.z)/l;
-    const loc=(u,v,w)=>[p.x+dz*u+dx*w,p.y-.134+v,p.z-dx*u+dz*w];
-    if(j===Math.floor(num/2)){
-     for(const k of [-1,1]){
-      face(loc(0,0,.042),loc(.042*k,0,-.013),loc(.042*k,0,-.031),loc(0,0,.018),lime,235);
-      face(loc(0,.007,.042),loc(.042*k,.007,-.013),loc(.042*k,-.007,-.013),loc(0,-.007,.042),lime,210);
-     }
-    }else{
-     for(let k=0;k<6;k++){
-      const v=(n,w)=>loc(.0055*Math.cos(n*Math.PI/3),.0055*Math.sin(n*Math.PI/3),w);
-      face(v(k,-.023),v(k+1,-.023),v(k+1,.023),v(k,.023),white,212);
-     }
+  mesh.setPositions(new Float32Array(vertices));mesh.setIndices(new Uint16Array(indices));mesh.update();
+  const mat=new ShaderMaterial({
+   uniqueName:'BoslusFilteredGate',attributes:{aPosition:SEMANTIC_POSITION},
+   vertexWGSL:`
+    attribute aPosition: vec3f;
+    uniform matrix_model: mat4x4f;
+    uniform matrix_viewProjection: mat4x4f;
+    varying gateUV: vec2f;
+    @vertex
+    fn vertexMain(input: VertexInput) -> VertexOutput {
+     var output: VertexOutput;
+     output.gateUV=input.aPosition.xy;
+     output.position=uniform.matrix_viewProjection*uniform.matrix_model*vec4f(input.aPosition,1.0);
+     return output;
+    }`,
+   fragmentWGSL:`
+    varying gateUV: vec2f;
+    uniform gateOn: f32;
+    uniform filterAA: f32;
+    fn cover(distanceToEdge:f32, width:f32) -> f32 {
+     return 1.0-smoothstep(-width,width,distanceToEdge);
     }
-   }
- }));
- return {root:parent,select(i){
+    @fragment
+    fn fragmentMain(input: FragmentInput) -> FragmentOutput {
+     var output: FragmentOutput;
+     let p=abs(input.gateUV);
+     if(uniform.filterAA<.5){
+      let distance=max(p.x,p.y)-.2025;
+      let chevron=uniform.gateOn>.5 && p.x<.065 && abs(input.gateUV.y-.2615-.69*p.x)<.011;
+      let visible=(distance>=0. && distance<.033) || chevron;
+      output.color=vec4f(mix(vec3f(.26,.85,1.),vec3f(.81,1.,.17),uniform.gateOn),select(0.,mix(.57,.87,uniform.gateOn),visible));
+      return output;
+     }
+     let aa=max(vec2f(.00001),.78*fwidth(input.gateUV));
+     let d=max(p.x,p.y)-.2025;
+     let w=select(aa.y,aa.x,p.x>p.y);
+     let inner=cover(d,w);
+     let edge=cover(d-.033,w);
+     let band=edge-inner;
+     let line=cover(d-.0055,w)-inner;
+     let rim=edge-cover(d-.029,w);
+     let halo=cover(d-.041,w)-edge;
+     let corner=1.0-smoothstep(.1545-max(aa.x,aa.y),.1545+max(aa.x,aa.y),min(p.x,p.y));
+     let solid=mix(.88,mix(.41,.75,uniform.gateOn),corner);
+     let trim=mix(.79,1.0,uniform.gateOn)*corner;
+     let fill=solid*band+(1.0-solid)*(trim*line+.88*rim);
+     let y=input.gateUV.y-.2615-.69*p.x;
+     let fw=aa.y+.69*aa.x;
+     let arrow=uniform.gateOn*cover(p.x-.065,aa.x)*(cover(y-.011,fw)-cover(y+.011,fw));
+     let alpha=fill+halo*mix(.20,.37,uniform.gateOn)+arrow;
+     let tint=mix(vec3f(.26,.85,1.),vec3f(.81,1.,.17),uniform.gateOn);
+     let rgb=mix(tint,vec3f(.97,1.,1.),clamp(trim*line/max(.0001,alpha),0.,1.));
+     output.color=vec4f(rgb,clamp(alpha,0.,1.));
+     return output;
+    }`,
+   vertexGLSL:`
+    attribute vec3 aPosition;
+    uniform mat4 matrix_model;
+    uniform mat4 matrix_viewProjection;
+    varying vec2 gateUV;
+    void main(void){
+     gateUV=aPosition.xy;
+     gl_Position=matrix_viewProjection*matrix_model*vec4(aPosition,1.0);
+    }`,
+   fragmentGLSL:`
+    varying vec2 gateUV;
+    uniform float gateOn;
+    uniform float filterAA;
+    float cover(float distanceToEdge,float width){
+     return 1.0-smoothstep(-width,width,distanceToEdge);
+    }
+    void main(void){
+     vec2 p=abs(gateUV);
+     if(filterAA<.5){
+      float d=max(p.x,p.y)-.2025;
+      bool chevron=gateOn>.5 && p.x<.065 && abs(gateUV.y-.2615-.69*p.x)<.011;
+      bool visible=(d>=0. && d<.033) || chevron;
+      gl_FragColor=vec4(mix(vec3(.26,.85,1.),vec3(.81,1.,.17),gateOn),visible?mix(.57,.87,gateOn):0.);
+      return;
+     }
+     vec2 aa=max(vec2(.00001),.78*fwidth(gateUV));
+     float d=max(p.x,p.y)-.2025;
+     float w=p.x>p.y?aa.x:aa.y;
+     float inner=cover(d,w);
+     float edge=cover(d-.033,w);
+     float band=edge-inner;
+     float line=cover(d-.0055,w)-inner;
+     float rim=edge-cover(d-.029,w);
+     float halo=cover(d-.041,w)-edge;
+     float corner=1.0-smoothstep(.1545-max(aa.x,aa.y),.1545+max(aa.x,aa.y),min(p.x,p.y));
+     float solid=mix(.88,mix(.41,.75,gateOn),corner);
+     float trim=mix(.79,1.0,gateOn)*corner;
+     float fill=solid*band+(1.0-solid)*(trim*line+.88*rim);
+     float y=gateUV.y-.2615-.69*p.x;
+     float fw=aa.y+.69*aa.x;
+     float arrow=gateOn*cover(p.x-.065,aa.x)*(cover(y-.011,fw)-cover(y+.011,fw));
+     float alpha=fill+halo*mix(.20,.37,gateOn)+arrow;
+     vec3 tint=mix(vec3(.26,.85,1.),vec3(.81,1.,.17),gateOn);
+     vec3 rgb=mix(tint,vec3(.97,1.,1.),clamp(trim*line/max(.0001,alpha),0.,1.));
+     gl_FragColor=vec4(rgb,clamp(alpha,0.,1.));
+    }`
+  });
+  mat.setParameter('gateOn',on?1:0);mat.blendType=2;mat.depthWrite=false;mat.cull=0;mat.update();
+  return {mesh,material:mat,calculateSortDistance:()=>on?-103:-102};
+ }
+ const nextFrame=gate(true),laterFrame=gate(false);
+ function gateEntity(label,frame,g){
+  const e=new Entity(label,app);
+  const instance=new MeshInstance(frame.mesh,frame.material);
+  instance.calculateSortDistance=frame.calculateSortDistance;
+  e.addComponent('render',{meshInstances:[instance],castShadows:false,receiveShadows:false});
+  parent.addChild(e);
+  if(g){
+   e.setLocalPosition(g.x,g.y,g.z);
+   e.setLocalEulerAngles(0,Math.atan2(g.nx,g.nz)*180/Math.PI,0);
+   const ratio=g.r/(scale*1.35);e.setLocalScale(ratio,ratio,ratio);
+  }
+  return e;
+ }
+ const preview=gates.map((g,i)=>gateEntity('Gate '+(i+1),laterFrame,g));
+ const target=gateEntity('Boslus · active',nextFrame);
+ // Gates and route use the same local quality preference. The cheap branch skips
+ // filtered strokes, white trim and glow. No full-screen AA pass or extra target.
+ const routeMat=new ShaderMaterial({
+  uniqueName:'BoslusGuide',attributes:{aPosition:SEMANTIC_POSITION,aDir:SEMANTIC_NORMAL,aCorner:SEMANTIC_TEXCOORD0},
+  vertexWGSL:`
+   attribute aPosition: vec3f;
+   attribute aDir: vec3f;
+   attribute aCorner: vec2f;
+   uniform matrix_viewProjection: mat4x4f;
+   uniform view_position: vec3f;
+   varying guide: vec3f;
+   @vertex
+   fn vertexMain(input:VertexInput) -> VertexOutput {
+    var output:VertexOutput;
+    let c=input.aCorner;
+    let dir=vec3f(input.aDir.x,0.,input.aDir.z);
+    var p=input.aPosition;
+    if(input.aDir.y>0.5){
+     let uv=c*vec2f(.066,.056);
+     p+=vec3f(dir.z,0.,-dir.x)*uv.x+(dir*.84+vec3f(0.,.54,0.))*uv.y;
+     output.guide=vec3f(uv,-1.);
+    }else{
+     let eye=normalize(uniform.view_position-p);
+     let axis=dir-dot(dir,eye)*eye;
+     let len=length(axis);
+     var tangent=vec3f(0.,1.,0.);
+     if(len>.0001){tangent=axis/len;}
+     let extent=.020*len;
+     let uv=c*vec2f(.021,extent+.021);
+     p+=cross(tangent,eye)*uv.x+tangent*uv.y;
+     output.guide=vec3f(uv,extent);
+    }
+    output.position=uniform.matrix_viewProjection*vec4f(p,1.);
+    return output;
+   }`,
+  fragmentWGSL:`
+   varying guide: vec3f;
+   uniform filterAA: f32;
+   @fragment
+   fn fragmentMain(input: FragmentInput) -> FragmentOutput {
+    var output:FragmentOutput;
+    let uv=input.guide.xy;
+    let arrow=input.guide.z<0.;
+    let dx=abs(uv.x);
+    let dotDistance=length(vec2f(dx,max(0.,abs(uv.y)-input.guide.z)));
+    let lineDistance=abs(uv.y+.93*dx-.025)*.732;
+    let distanceToLine=select(dotDistance,lineDistance,arrow);
+    let radius=select(.0058,.0075,arrow);
+    let color=select(vec3f(.97,1.,1.),vec3f(.81,1.,.17),arrow);
+    var alpha=select(0.,1.,distanceToLine<radius && (!arrow || dx<.043));
+    if(uniform.filterAA>.5){
+     let aa=max(vec2f(.00001),.76*fwidth(uv));
+     let w=select(max(aa.x,aa.y),.732*(aa.y+.93*aa.x),arrow);
+     alpha=smoothstep(-w,w,radius-distanceToLine)-smoothstep(-w,w,-radius-distanceToLine);
+     if(arrow){alpha*=1.-smoothstep(.043-aa.x,.043+aa.x,dx);}
+    }
+    output.color=vec4f(color,alpha*.94);
+    return output;
+   }`,
+  vertexGLSL:`
+   attribute vec3 aPosition;
+   attribute vec3 aDir;
+   attribute vec2 aCorner;
+   uniform mat4 matrix_viewProjection;
+   uniform vec3 view_position;
+   varying vec3 guide;
+   void main(void){
+    vec3 dir=vec3(aDir.x,0.,aDir.z),p=aPosition;
+    if(aDir.y>.5){
+     vec2 uv=aCorner*vec2(.066,.056);
+     p+=vec3(dir.z,0.,-dir.x)*uv.x+(dir*.84+vec3(0.,.54,0.))*uv.y;
+     guide=vec3(uv,-1.);
+    }else{
+     vec3 eye=normalize(view_position-p);
+     vec3 axis=dir-dot(dir,eye)*eye;
+     float len=length(axis);
+     vec3 tangent=len>.0001?axis/len:vec3(0.,1.,0.);
+     float extent=.020*len;
+     vec2 uv=aCorner*vec2(.021,extent+.021);
+     p+=cross(tangent,eye)*uv.x+tangent*uv.y;
+     guide=vec3(uv,extent);
+    }
+    gl_Position=matrix_viewProjection*vec4(p,1.);
+   }`,
+  fragmentGLSL:`
+   varying vec3 guide;
+   uniform float filterAA;
+   void main(void){
+    vec2 uv=guide.xy;
+    bool arrow=guide.z<0.;
+    float dx=abs(uv.x);
+    float distanceToLine=arrow?abs(uv.y+.93*dx-.025)*.732:length(vec2(dx,max(0.,abs(uv.y)-guide.z)));
+    float radius=arrow?.0075:.0058;
+    vec3 color=arrow?vec3(.81,1.,.17):vec3(.97,1.,1.);
+    float alpha=distanceToLine<radius && (!arrow || dx<.043)?1.:0.;
+    if(filterAA>.5){
+     vec2 aa=max(vec2(.00001),.76*fwidth(uv));
+     float w=arrow?.732*(aa.y+.93*aa.x):max(aa.x,aa.y);
+     alpha=smoothstep(-w,w,radius-distanceToLine)-smoothstep(-w,w,-radius-distanceToLine);
+     if(arrow)alpha*=1.-smoothstep(.043-aa.x,.043+aa.x,dx);
+    }
+    gl_FragColor=vec4(color,alpha*.94);
+   }`
+ });
+ routeMat.blendType=2;routeMat.depthWrite=false;routeMat.cull=0;routeMat.update();
+ // A single quad per dash or chevron. Segment vertices are built only once.
+ const segments=gates.map((a,i)=>{
+  const vertices=[],dirs=[],uv=[],indices=[];
+  const b=gates[(i+1)%gates.length];
+  const num=Math.max(6,Math.round(Math.hypot(a.x-b.x,a.z-b.z)/.115));
+  for(let j=0;j<num;j++){
+   const t=(j+.5)/num,p=point(i,t),q=point(i,t+.015);
+   const l=Math.hypot(q.x-p.x,q.z-p.z),dx=(q.x-p.x)/l,dz=(q.z-p.z)/l;
+   const arrow=+(j===Math.floor(num/2)),v=j*4;
+   for(let k=0;k<4;k++){vertices.push(p.x,p.y-.134,p.z);dirs.push(dx,arrow,dz)}
+   uv.push(-1,-1,1,-1,1,1,-1,1);
+   indices.push(v,v+1,v+2,v,v+2,v+3);
+  }
+  const mesh=new Mesh(app.graphicsDevice);
+  mesh.setPositions(new Float32Array(vertices));mesh.setNormals(new Float32Array(dirs));mesh.setUvs(0,new Float32Array(uv));
+  mesh.setIndices(new Uint16Array(indices));mesh.update();
+  mesh.aabb.halfExtents.add(new Vec3(.09,.09,.09));
+  return gateEntity('Route '+(i+1),{mesh,material:routeMat,calculateSortDistance:()=>-102});
+ });
+ function setAA(value){
+  for(const mat of [nextFrame.material,laterFrame.material,routeMat])mat.setParameter('filterAA',+value);
+  app.renderNextFrame=true;
+ }
+ setAA(filterAA);
+
+
+ return {root:parent,setAA,select(i){
   for(let j=0;j<gates.length;j++){
    const offset=(j-i+gates.length)%gates.length;
    preview[j].enabled=offset>0&&offset<=3;
@@ -117318,6 +117534,7 @@ function buildCourse(app,gates,point){
  }};
 }
 
+ let filterAA=pref('courseAA','1')!=='0';
  const {gates,point}=makeCourse(),count=gates.length;
  const pbKey='boslus.v1.times';
  let records=[];
@@ -117326,11 +117543,22 @@ function buildCourse(app,gates,point){
  const fmt=ms=>ms?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(Math.trunc(ms)%1000).padStart(3,'0'):'–:––.–––';
  let active=false,epoch=0,lapStart=null,next=0,completed=0,best=0,last=0;
  let currentTeam=null,world=null,comparison='',messageUntil=0,prevTime=null,lastDraw=0;
+ // Index 0 is the finish. Only a fully validated lap can replace the reference.
+ let previous=null,splits=new Array(count);
+ function showDelta(delta){
+  const pace=delta===null||delta===0?'':delta<0?'ahead':'behind';
+  ui.raceClock.dataset.pace=pace;
+  ui.raceDelta.hidden=delta===null;
+  ui.raceDelta.textContent=delta===null?'':formatDelta(delta);
+ }
+ function formatDelta(delta){
+  return (delta>0?'+':delta<0?'−':'±')+(Math.abs(delta)/1000).toFixed(3)+' s';
+ }
  const prev=new Vec3(),arrowVec=new Vec3(),inverse=new Quat();
  const hud=$('hud');
- hud.insertAdjacentHTML('beforeend','<section id="raceClock" hidden><div class="raceSplit"><span id="raceLap"></span><span id="raceTarget"></span></div><div class="raceSplit"><strong id="raceNow"></strong><span id="racePB"></span></div><div id="raceStrip"><i></i></div></section><aside id="raceBoard" hidden></aside><div id="raceFlash" hidden></div><div id="gateGuide" hidden><i>↑</i><b></b></div>');
- const ui={};for(const id of ['raceClock','raceLap','raceTarget','raceNow','racePB','raceStrip','raceBoard','raceFlash','gateGuide'])ui[id]=$(id);
- const routeButtons='<div class="raceModes" role="group" aria-label="Vliegmodus">'+button('freeFlight','<svg viewBox="0 0 24 24"><path d="M12 12C8 5 2 6 2 12s6 7 10 0 10-6 10 0-6 7-10 0Z"/></svg>Free flight')+button('raceMode','<svg viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0M5 9q4-2 8 0t7 0M10 3v10m5-8v10"/></svg>Race')+'</div><div id="raceInfo"></div>';
+ hud.insertAdjacentHTML('beforeend','<section id="raceClock" hidden><div class="raceSplit"><span id="raceLap"></span><span id="raceTarget"></span></div><div class="raceSplit"><strong id="raceNow"></strong><div class="raceStats"><span id="racePB"></span><span id="raceDelta" title="Verschil met de vorige ronde bij de laatste poort" hidden></span></div></div><div id="raceStrip"><i></i></div></section><aside id="raceBoard" hidden></aside><div id="raceFlash" hidden></div><div id="gateGuide" hidden><i>↑</i><b></b></div>');
+ const ui={};for(const id of ['raceClock','raceLap','raceTarget','raceNow','racePB','raceDelta','raceStrip','raceBoard','raceFlash','gateGuide'])ui[id]=$(id);
+ const routeButtons='<div class="raceModes" role="group" aria-label="Vliegmodus">'+button('freeFlight','<svg viewBox="0 0 24 24"><path d="M12 12C8 5 2 6 2 12s6 7 10 0 10-6 10 0-6 7-10 0Z"/></svg>Free flight')+button('raceMode','<svg viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0M5 9q4-2 8 0t7 0M10 3v10m5-8v10"/></svg>Race')+'</div><div id="raceOptions"><div id="raceInfo"></div><button id="courseAA" type="button" aria-label="Anti-aliasing voor poorten, pijlen en stippellijn"><span>Anti-aliasing</span><i></i></button></div>';
  function controls(){
   if(!$('raceMode'))return;
   const guest=!!currentTeam&&!currentTeam.host;
@@ -117338,15 +117566,24 @@ function buildCourse(app,gates,point){
    const el=$(id);el.setAttribute('aria-pressed',String(value===active));el.disabled=guest;
    el.onclick=()=>{if(!guest&&active!==value)change(value,epoch+1,true)};
   }
+  const toggle=$('courseAA');
+  toggle.hidden=!active;
+  $('raceOptions').hidden=!active&&!guest;
+  toggle.setAttribute('aria-pressed',String(filterAA));
+  toggle.onclick=()=>{
+   filterAA=!filterAA;keep('courseAA',+filterAA);
+   toggle.setAttribute('aria-pressed',String(filterAA));world?.setAA(filterAA);
+  };
   $('raceInfo').textContent=(guest?'Host kiest de modus':'')+(active?(guest?' · ':'')+'Boslus · 26 poorten'+(records[0]?' · PB '+fmt(records[0]):' · ±30 s'):'');
  }
  function resetLap(){
+  splits=new Array(count);showDelta(null);
   lapStart=null;next=0;prevTime=null;lastDraw=0;messageUntil=0;
   ui.raceFlash.hidden=ui.gateGuide.hidden=true;
   if(world&&active)world.select(0);
  }
  function change(value,rev,respawn){
-  active=value;epoch=rev;completed=best=last=0;comparison='';
+  previous=null;active=value;epoch=rev;completed=best=last=0;comparison='';
   resetLap();controls();
   if(world)world.root.enabled=active;
   ui.raceClock.hidden=ui.raceBoard.hidden=!active;
@@ -117398,18 +117635,24 @@ function buildCourse(app,gates,point){
    (rows.length?rows.map((r,i)=>'<div class="'+(r.mine?'myBest':'')+'"><em>'+(i+1)+'</em>'+(s?'<i style="background:'+r.paint+'"></i><b>'+esc(r.name)+'</b>':'')+'<strong>'+fmt(r.time)+'</strong></div>').join(''):'<small>Nog geen rondetijd</small>');
  }
  function advance(t){
-  if(next===0){
+  const ms=lapStart===null?null:Math.round(t-lapStart);
+  if(ms!==null)splits[next]=ms;
+  const delta=ms!==null&&previous?ms-previous[next]:null;
+  if(next!==0)showDelta(delta);
+  else{
    if(lapStart!==null){
-    const ms=Math.round(t-lapStart);
     if(validTime(ms)){
      const record=!records.length||ms<records[0];
      last=ms;completed++;best=best?Math.min(best,last):last;
      records.push(last);records.sort((a,b)=>a-b);records.length=Math.min(5,records.length);keep(pbKey,JSON.stringify(records));
      ui.raceFlash.textContent=(record?'Nieuw persoonlijk record':'Ronde '+completed)+' · '+fmt(last);
+     previous=splits;
+     if(delta!==null)ui.raceFlash.textContent+='  ·  '+formatDelta(delta);
+     ui.raceFlash.dataset.pace=delta===null||delta===0?'':delta<0?'ahead':'behind';
      ui.raceFlash.hidden=false;messageUntil=t+2700;
     }
    }
-   lapStart=t;
+   splits=new Array(count);showDelta(null);lapStart=t;
   }
   next=(next+1)%count;
   if(world)world.select(next);
