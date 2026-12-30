@@ -1385,7 +1385,7 @@ const posterUrl = url.searchParams.get('poster') ?? bootstrap.posterUrl ?? null;
                 gsafDecoderUrl,
                 zstdDecoderUrl,
                 poster: posterUrl && createImage(posterUrl),
-                contents: prefetchContent ? fetch(contentUrl) : undefined,
+                contents: undefined,
                 ui: has('noui') ? false : flags.ui,
                 reticle: flag('reticle'),
                 noanim: true,
@@ -1422,7 +1422,9 @@ const posterUrl = url.searchParams.get('poster') ?? bootstrap.posterUrl ?? null;
         </script>
     </head>
     <body>
-        <!-- Application Script -->
+        <script type="application/octet-stream" id="lod0">./performance-b6009959f0b0.sog</script>
+<script type="application/octet-stream" id="lod1">./medium-942e238f8671.sog</script>
+<!-- Application Script -->
         <div id="bootFPV" style="position:fixed;inset:0;display:grid;place-content:center;background:#081114;color:#d4fc66;font:600 16px system-ui;letter-spacing:1px">Zwevezele FPV · laden…</div>
 <script>
 window.failFPV=msg=>{
@@ -1437,6 +1439,6 @@ window.failFPV=msg=>{
  boot.appendChild(btn)
 };
 </script>
-<script type="module" src="./sim-ac146f820e65.js" onerror="failFPV('De simulator kon niet laden. Controleer je verbinding.')"></script>
+<script type="module" src="./sim-ed256f8087e9.js" onerror="failFPV('De simulator kon niet laden. Controleer je verbinding.')"></script>
     </body>
 </html>

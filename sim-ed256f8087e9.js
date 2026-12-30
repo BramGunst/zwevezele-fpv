@@ -114875,7 +114875,9 @@ class Viewer {
             cameraEntity.camera.horizontalFov = true;
             cameraEntity.camera.fov = 360/Math.PI*Math.atan(lensO4.active?lensO4.radius*.8:Math.min(1920,1440*aspect)/lensO4.f);
             graphicsDevice.scope.resolve('o4Enabled').setValue(+lensO4.active);
-            const gs=app.scene.gsplat; if(gs.minPixelSize!==.75)gs.minPixelSize=.75;
+            const gs=app.scene.gsplat; const q=window.fpvQuality.active;
+            if(gs.minPixelSize!==q.pixel)gs.minPixelSize=q.pixel;
+            if(gs.minContribution!==q.contribution)gs.minContribution=q.contribution;
             
             if(this.cameraFrame){
                 const scale=1;
@@ -115785,7 +115787,7 @@ const measureCanvas = (canvas) => ({
 const resizeCanvas = (canvas, cssSize, resolutionScale) => {
     if (!cssSize.width || !cssSize.height)
         return;
-    const scale = lensO4.active ? Math.min((navigator.maxTouchPoints&&matchMedia("(any-pointer:coarse)").matches?1280:2304)/cssSize.width,canvasPixelRatio()*resolutionScale*2.35) : canvasPixelRatio() * resolutionScale;
+    const scale = window.fpvQuality.scale(cssSize,lensO4.active,canvasPixelRatio());
     const width = Math.ceil(cssSize.width * scale);
     const height = Math.ceil(cssSize.height * scale);
     if (width !== canvas.width || height !== canvas.height) {
@@ -115844,7 +115846,7 @@ const resolveConfig = (options) => ({
     zstdDecoderUrl: options.zstdDecoderUrl,
     poster: options.poster ?? (options.posterUrl ? createImage(options.posterUrl) : undefined),
     contents: options.contents ??
-        (isPrefetchable(options.contentUrl, options.contentFilename) ? fetch(options.contentUrl) : undefined),
+        undefined,
     renderer: options.renderer ?? 'webgpu',
     ui: options.ui ?? true,
     reticle: options.reticle ?? false,
@@ -115976,7 +115978,7 @@ const createViewer = async (options) => {
         : null;
     const gsplatLoad = sequenceLoad
         ? sequenceLoad.then((player) => player.entity)
-        : loadGsplat(app, config, onProgress, () => destroyed);
+        : window.fpvQuality.load(app, config, () => destroyed);
     // Load skybox (continue without if it fails — e.g. CORS, 404)
     const skyboxLoad = config.skyboxUrl &&
         loadSkybox(app, config.skyboxUrl)
@@ -116234,6 +116236,36 @@ html:not(.o4fish) #fpv .pair i{top:64%;height:19%;width:13%}
  #fpv.mobile #hint{width:36vw;font-size:12px}
 }
 @media(orientation:landscape) and (max-height:340px){#fpv.mobile #setup footer{display:none}#fpv.mobile #setup main{margin-block:auto;padding-block:4px}#fpv.mobile #setup main:has(#rates){padding-block:0}}
+
+#fpv #setup:has(#fly) #load{visibility:hidden}
+#fpv .qrow{display:grid;grid-template-columns:1.55fr 1.08fr .81fr .75fr;gap:3px;padding:4px;background:#081114d9;border:1px solid #ffffff36;border-radius:13px;margin-top:3px}
+#fpv .qrow button{min-width:0;min-height:37px;font:600 clamp(11px,3vw,13px)/1.15 "Segoe UI",sans-serif;padding:6px 1px;border:0;border-radius:9px;color:#d0dada;background:transparent}
+#fpv .qrow button:hover{background:#ffffff1a}
+#fpv .qrow button[aria-pressed=true]{color:var(--lime);background:#d4fc6625;box-shadow:inset 0 0 0 1px #d4fc6677}
+#fpv #sceneLoad{margin:5px 2px 0}
+#fpv #sceneLoad>div{display:flex;justify-content:space-between;font-size:12px;line-height:1.35;color:#e2ebeb;margin-bottom:7px}
+#fpv #scenePct{color:var(--lime);font-variant-numeric:tabular-nums}
+#fpv #sceneBar{display:block;width:100%;height:4px;appearance:none;border:0;background:#ffffff25;accent-color:var(--lime);border-radius:8px;overflow:hidden}
+#fpv #sceneBar::-webkit-progress-bar{background:transparent}
+#fpv #sceneBar::-webkit-progress-value{background:var(--lime);border-radius:8px;transition:width .12s}
+#fpv #sceneBar::-moz-progress-bar{background:var(--lime)}
+@media(max-height:740px){#fpv main:has(#fly) h1{font-size:clamp(32px,7vh,54px);margin-bottom:14px}#fpv #setup main:has(#fly){margin-block:8px}}
+@media(max-width:380px){#fpv .qrow button{font-size:11px}}
+@media(orientation:landscape) and (max-height:560px){
+ #fpv.mobile #setup main:has(#fly){margin-block:auto}
+ #fpv.mobile #setup .qrow button{min-height:32px;font-size:clamp(10px,1.52vw,13px);padding:4px 1px}
+ #fpv.mobile #setup .qrow{margin:0;padding:3px;gap:1px}
+ #fpv.mobile #setup #sceneLoad{margin-top:0}
+ #fpv.mobile #sceneLoad>div{margin-bottom:4px}
+ #fpv.mobile #setup main:has(#fly) .stack{gap:5px}
+}
+@media(orientation:landscape) and (max-height:320px){
+ #fpv.mobile #setup main:has(#fly) button.panel{min-height:42px;padding:3px 11px}
+ #fpv.mobile #setup #fly{min-height:36px;padding:4px}
+ #fpv.mobile #setup main:has(#fly) .stack{gap:4px}
+ #fpv.mobile #setup main:has(#fly) .panel b{font-size:14px}
+ #fpv.mobile #setup main:has(#fly) .panel small{font-size:11px}
+}
 `;document.head.append(cs);
 // World units in PlayCanvas. Body +Y up, -Z forward. Pitch up positive.
 const scale=.15, radius=.018, home=[2.897,-.032,-3.53], heading=137.42;
@@ -116364,7 +116396,7 @@ function reset(){
  up.set(0,1,0);pos.set(...home);vel.set(0,0,0);body.setFromEulerAngles(0,heading,0);omega.set(0,0,0);
  armed=released=false;wash=clock=impact=catchEnergy=0;acc=throttle=0;reason='';keys.clear();tilt.setFromEulerAngles(angle,0,0);
 }
-function curve(x){const center=.33+.07*punch;return x*(center+(1-center)*x*x)}
+function curve(x){const center=.385+.085*punch;return x*(center+(1-center)*x*x)}
 // Sweep to first impact, reflect only incoming velocity and keep tangential motion.
 function travel(h){
  for(let bounce=0;bounce<3&&h>1e-9;bounce++){
@@ -116406,11 +116438,17 @@ function cameraPose(entity){
  entity.setRotation(view);
 }
 function tick(dt,u){
- const a=1-Math.exp(-dt*(31+29*punch));
- omega.x+=(-rate*curve(u[2])-omega.x)*a;omega.y+=(-rate*.78*curve(u[1])-omega.y)*a;omega.z+=(-rate*curve(u[3])-omega.z)*a;
+ // Faster body-rate tracking, with stronger braking on releases and reversals.
+ const follow=(w,target)=>{
+  const braking=w*target<=0||Math.abs(target)<Math.abs(w);
+  return target+(w-target)*Math.exp(-dt*(braking?88+46*punch:46+40*punch));
+ };
+ omega.x=follow(omega.x,-rate*curve(u[2]));
+ omega.y=follow(omega.y,-rate*.78*curve(u[1]));
+ omega.z=follow(omega.z,-rate*curve(u[3]));
  const mag=omega.length();
  if(mag>1e-5){up.copy(omega).mulScalar(1/mag);body.mul(rot.setFromAxisAngle(up,mag*dt)).normalize()}
- throttle+=(u[0]-throttle)*(1-Math.exp(-dt*(38+50*punch)));
+ throttle+=(u[0]-throttle)*(1-Math.exp(-dt*(u[0]<throttle?100+40*punch:46+54*punch)));
  body.transformVector(Vec3.UP,up);
  if(!released&&throttle<.035)return;
  released=true;
@@ -116421,10 +116459,17 @@ function tick(dt,u){
  // Trim only the net punch above 68%. Same gravity, low-stick thrust and coast.
  const boost=1-.20*top*top*(2-top);
  const thrust=top>0 ? 9.81+(baseThrust-9.81)*boost : baseThrust;
- // Keep hover unchanged. Cut residual vertical drag on throttle chops.
+ // Extra downward acceleration fades out below hover. Preserve steady hover and peak thrust.
+ const chop=clamp(1-throttle/.30,0,1);
+ const gravity=9.81+1.40*chop*chop*(3-2*chop);
  const drag=.09+.035*vel.length()/boost,damp=Math.exp(-dt*drag);
  vel.x*=damp;vel.z*=damp;
- vel.y*=vel.y<0?Math.exp(-dt*drag*(1-.64*punch)):damp;
+ vel.y*=vel.y<0?Math.exp(-dt*drag*(1-.64*punch)*(1-.46*chop)):damp;
+ // Extra climb damping on a throttle cut. No impulse across the apex.
+ if(vel.y>0&&chop>0){
+  const climbDrag=chop*chop*clamp(up.y,0,1)*Math.min(2.4,.85+.22*vel.y);
+  vel.y*=Math.exp(-dt*climbDrag);
+ }
  // Wake exposure is strongest when dropping through our own air at low lateral speed.
  const sink=clamp((-vel.y-2.6)/6.7,0,1);
  const axial=sink*clamp(up.y*1.4,0,1)/(1+.024*(vel.x*vel.x+vel.z*vel.z));
@@ -116433,7 +116478,7 @@ function tick(dt,u){
  const target=clamp(.42*axial+1.05*recovery,0,1);
  wash+=(target-wash)*(1-Math.exp(-dt*(target>wash?33:10)));
  impact*=Math.exp(-dt*17);clock+=dt;
- vel.x+=up.x*thrust*dt;vel.y+=(up.y*thrust-9.81)*dt;vel.z+=up.z*thrust*dt;
+ vel.x+=up.x*thrust*dt;vel.y+=(up.y*thrust-gravity)*dt;vel.z+=up.z*thrust*dt;
  const steps=Math.max(1,Math.ceil(vel.length()*dt*scale/.009)),h=scale*dt/steps;
  for(let i=0;i<steps;i++)travel(h);
 }
@@ -116594,13 +116639,15 @@ function menu(){
  show('menu','Zwevezele   /   België','Speelplein','',
  row('controller','Controller',keyboard==='touch'?'Schermsticks':keyboard?'Toetsenbord':profile?.name||'Instellen')+
  row('drone','Drone',rate+'°/s   ·   '+Math.round(punch*100)+'% punch')+
- button('fly',ico('fly',21)+' Fly','primary')+
+ qualityBox+button('fly',ico('fly',21)+' Fly','primary')+
  '<div id="readyState"></div>');
  $('controller').onclick=controllerPage;$('drone').onclick=dronePage;$('fly').onclick=launch;
+ levels.forEach((p,i)=>$('q'+i).onclick=()=>selectQuality(i));
  updateReady();radioCheck();lastInputs=padList().map(g=>g.index+g.id).join();
 }
 function updateReady(){
- const loaded=window.parkHandle?.state.loaded,ok=keyboard||compatible(profile,pad);
+ drawQuality();
+ const loaded=sceneReady(),ok=keyboard||compatible(profile,pad);
  $('fly').disabled=!ok||!loaded;
  $('controller').classList.toggle('needs',!ok);
  if(mobile){
@@ -116655,6 +116702,107 @@ function launch(){
  releaseTouch();syncTouch();hudUpdate(controls());syncView();
 }
 
+
+// The menu can switch profiles before the first scene request has finished.
+const levels=[
+ {label:'Performance',file:0,width:960,pixel:1.55,contribution:1.35},
+ {label:'Medium',file:1,width:mobile?1280:1600,pixel:1.15,contribution:1},
+ {label:'High',file:2,width:mobile?1792:2304,pixel:.75,contribution:1},
+ {label:'Max',file:2,width:mobile?2304:3456,pixel:.55,contribution:.65}
+];
+const weak=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4;
+const firstLevel=weak?0:mobile?1:2;
+let level=Number(pref('quality',firstLevel));
+if(!levels[level])level=firstLevel;
+let liveModel=null, liveFile=-1, pending=null, running=false, progress=0, loadingError='';
+const qualityBox='<div class="qrow" role="group" aria-label="Beeldkwaliteit">'+levels.map((p,i)=>'<button type="button" id="q'+i+'">'+p.label+'</button>').join('')+'</div>'+
+ '<div id="sceneLoad"><div><span id="sceneLabel"></span><b id="scenePct"></b></div><progress id="sceneBar" max="100" value="0" aria-label="Speelplein laden"></progress></div>';
+const sceneReady=()=>!!window.parkHandle?.state.loaded&&!running&&liveFile===levels[level].file;
+function drawQuality(){
+ if(!$('sceneBar'))return;
+ const loaded=sceneReady(),pct=loaded?100:Math.min(99,Math.floor(progress));
+ const label=loadingError||(loaded?'Scène geladen':pct>=90?'Scène opbouwen':'Speelplein laden');
+ if($('sceneLabel').textContent!==label)$('sceneLabel').textContent=label;
+ if($('scenePct').textContent!==pct+'%'){
+  $('scenePct').textContent=pct+'%';$('sceneBar').value=pct;
+ }
+ for(let i=0;i<4;i++){
+  const el=$('q'+i),on=String(i===level);
+  if(el.getAttribute('aria-pressed')!==on)el.setAttribute('aria-pressed',on);
+ }
+}
+function selectQuality(i){
+ level=i;keep('quality',i);loadingError='';
+ if(pending&&pending.file!==levels[level].file)pending.controller.abort();
+ if(liveFile!==levels[level].file&&!running&&liveModel)changeScene();
+ window.dispatchEvent(new Event('o4scale'));
+ if(window.parkHandle)window.parkHandle.app.renderNextFrame=true;
+ updateReady();
+}
+async function requestScene(app,config,cancelled){
+ const file=levels[level].file;
+ const url=file===2?config.contentUrl:document.getElementById('lod'+file).textContent.trim();
+ const controller=new AbortController();
+ pending={file,controller};progress=0;drawQuality();
+ let response;
+ try{
+  const res=await fetch(url,{signal:controller.signal});
+  if(!res.ok)throw Error('Scene HTTP '+res.status);
+  const bytes=Number(res.headers.get('content-length'))||[4598147,23937246,70861955][file];
+  const reader=res.body?.getReader();
+  if(reader){
+   const chunks=[];let total=0;
+   while(true){
+    const {value,done}=await reader.read();if(done)break;
+    chunks.push(value);total+=value.length;
+    const pct=Math.min(89,Math.floor(90*total/bytes));
+    if(pct!==progress){progress=pct;drawQuality()}
+   }
+   response=new Response(new Blob(chunks),{headers:{'Content-Length':String(total)}});
+  }else response=res;
+ }finally{pending=null}
+ if(controller.signal.aborted||file!==levels[level].file)return;
+ progress=90;drawQuality();
+ const next=await loadGsplat(app,{contentFilename:'scene.sog',contentUrl:url,contents:response},()=>{},cancelled);
+ const prev=liveModel;
+ liveModel=next;liveFile=file;progress=97;
+ if(prev){
+  const asset=app.assets.get(prev.gsplat.asset);
+  prev.destroy();
+  if(asset){app.assets.remove(asset);asset.unload()}
+ }
+ app.renderNextFrame=true;
+ drawQuality();
+}
+async function changeScene(){
+ const {app,config,cancelled}=qualityRuntime;
+ running=true;
+ try{
+  while(liveFile!==levels[level].file){
+   try{await requestScene(app,config,cancelled)}
+   catch(e){
+    if(e.name==='AbortError'&&!cancelled())continue;
+    if(!liveModel)throw e;
+    level=liveFile===2?2:liveFile;keep('quality',level);
+    loadingError='Laden mislukt · vorige kwaliteit actief';console.warn(e);break;
+   }
+   if(cancelled())throw Error('Viewer closed');
+  }
+  return liveModel;
+ }finally{running=false;drawQuality()}
+}
+let qualityRuntime;
+window.fpvQuality={
+ get active(){return levels[level]},
+ load(app,config,cancelled){qualityRuntime={app,config,cancelled};return changeScene()},
+ scale(size,fish,dpr){
+  const p=levels[level];
+  const target=fish?p.width:Math.round(p.width*(level===3?.9:.82));
+  const cap=target/Math.max(1,size.width,size.height*1.25);
+  const ratio=fish?[1.35,1.9,2.35,3.55][level]:[.75,.95,1,1.5][level];
+  return Math.min(cap,dpr*ratio);
+ }
+};
 
 function loadPresets(){
  show('load','Controller','Presets',saved.length?'Selecteer een opgeslagen kalibratie.':'Je hebt nog geen presets. Kalibreer je sticks om er een op te slaan.',
@@ -116943,7 +117091,7 @@ function poll(dt){
    }
    $('link').classList.toggle('connected',!!pad);
    $('device').textContent=pad?pad.id.split(' (')[0]+' · '+pad.axes.length+' assen':'Wachten op controller';
-   $('load').textContent=window.parkHandle?.state.loaded?'●  Scène geladen':'Speelplein laden · '+Math.min(99,Math.floor(window.parkHandle?.state.progress||0))+'%';
+   $('load').textContent=sceneReady()?'●  Scène geladen':'Speelplein laden…';
    radioCheck();
    if(!$('stix').hidden){
     meters(stickPreview());

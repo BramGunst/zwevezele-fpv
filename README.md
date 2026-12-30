@@ -2,7 +2,9 @@
 
 [Vlieg op het speelplein](https://bramgunst.github.io/zwevezele-fpv/)
 
-Gebruik een browser met hardwareversnelling. Op je telefoon kun je via **Controller** ook **Schermsticks gebruiken** kiezen. Draai je telefoon horizontaal en tik na **Fly** op **Arm**. Links bedien je gas en yaw, rechts pitch en roll. Bij loslaten gaat het gas naar nul. De eerste keer download je ongeveer 81 MB. Wacht tot de scène geladen is.
+Gebruik een browser met hardwareversnelling. Op je telefoon kun je via **Controller** ook **Schermsticks gebruiken** kiezen. Draai je telefoon horizontaal en tik na **Fly** op **Arm**. Links bedien je gas en yaw, rechts pitch en roll. Bij loslaten gaat het gas naar nul.
+
+Kies onder Drone de beeldkwaliteit. **Performance** gebruikt 530.000 splats (4,6 MB), **Medium** 3,1 miljoen (24 MB), **High** en **Max** de volledige 7,43 miljoen (71 MB). Max verhoogt de renderresolutie. De browser onthoudt je keuze. Wacht tot de laadbalk op 100% staat.
 
 1. Sluit je RadioMaster met een USB-datakabel aan en kies **USB Joystick** op je zender. Beweeg een stick met het tabblad actief.
 2. Kies **Controller → Sticks kalibreren**. Volg de aanwijzingen en sla je preset op. Je kunt ook een armschakelaar koppelen.
