@@ -116418,7 +116418,7 @@ const tuneKey=()=> 'zwevezele.tune.v2.'+JSON.stringify(keyboard?['keyboard']:[pr
 function applyTune(){
  let t={};try{t=JSON.parse(localStorage.getItem(tuneKey())||'{}')||{}}catch{}
  const bound=(v,a,b,d)=>Number.isFinite(v)?clamp(v,a,b):d;
- rate=bound(t.rate,200,1100,690);punch=bound(t.punch,0,1,.65);washGain=bound(t.washGain,0,1,.45);
+ rate=bound(t.rate,200,1100,800);punch=bound(t.punch,0,1,.80);washGain=bound(t.washGain,0,1,.15);
  angle=6;tilt.setFromEulerAngles(6,0,0);
 }
 function saveTune(){try{localStorage.setItem(tuneKey(),JSON.stringify({rate,punch,washGain,angle:6}))}catch{}}
