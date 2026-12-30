@@ -115785,7 +115785,7 @@ const measureCanvas = (canvas) => ({
 const resizeCanvas = (canvas, cssSize, resolutionScale) => {
     if (!cssSize.width || !cssSize.height)
         return;
-    const scale = lensO4.active ? Math.min(2304/cssSize.width,canvasPixelRatio()*resolutionScale*2.35) : canvasPixelRatio() * resolutionScale;
+    const scale = lensO4.active ? Math.min((navigator.maxTouchPoints&&matchMedia("(any-pointer:coarse)").matches?1280:2304)/cssSize.width,canvasPixelRatio()*resolutionScale*2.35) : canvasPixelRatio() * resolutionScale;
     const width = Math.ceil(cssSize.width * scale);
     const height = Math.ceil(cssSize.height * scale);
     if (width !== canvas.width || height !== canvas.height) {
@@ -116170,6 +116170,70 @@ html:not(.o4fish) #fpv .pair i{top:64%;height:19%;width:13%}
 @media(max-height:700px){#fpv #setup{padding-top:16px;padding-bottom:15px}#fpv .panel{min-height:62px;padding:10px 15px}#fpv #setup main{margin:12px 0}#fpv main:has(#rates) .stack{gap:6px}#fpv main:has(#rates) h1{margin-bottom:10px}#fpv #display{height:min(86vh,75vw);top:4%}}
 @media(max-width:760px){#fpv #setup{background:#050d12bb}#fpv #toolbar{top:7px;right:7px}#fpv #toolbar button{padding:5px;font-size:11px}#fpv #armed{top:9px;left:8px;font-size:10px}}
 
+
+#fpv.mobile{--side:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));-webkit-text-size-adjust:100%}
+#fpv.mobile #setup{padding:max(12px,env(safe-area-inset-top)) var(--side) max(10px,env(safe-area-inset-bottom));background:linear-gradient(90deg,#081214ec,#0915168a 64%,#08121436);overscroll-behavior:contain;touch-action:pan-y}
+#fpv.mobile .brand{gap:7px;font-size:15px}
+#fpv.mobile .brand svg{width:24px}
+#fpv.mobile .status{font-size:11px;gap:6px;padding:6px 9px}
+#fpv.mobile #mark,#fpv.mobile #resetTip,#fpv.mobile #armed{display:none}
+#fpv.mobile #setup>header{min-height:30px}
+#fpv.mobile #radioStatus{color:#d8e6e5;font:13px/1.45 system-ui;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#fpv.mobile #calib:disabled{background:#152025;color:white;opacity:.65}
+#fpv.mobile #stix{gap:10px;margin:12px 0}
+#fpv.mobile .gimbal{width:clamp(72px,23vw,96px);height:clamp(72px,23vw,96px)}
+#fpv.mobile #values{min-width:72px}
+#fpv.mobile button{touch-action:manipulation}
+#fpv.mobile #hud{touch-action:none}
+#fpv.mobile #toolbar,#fpv.mobile #flightKeys{position:absolute;display:flex;align-items:center;gap:2px;top:max(6px,env(safe-area-inset-top));padding:3px;border-radius:13px;background:#071317d1;border:1px solid #ffffff36}
+#fpv.mobile #toolbar{right:var(--side)}
+#fpv.mobile #flightKeys{left:var(--side)}
+#fpv.mobile #toolbar button,#fpv.mobile #flightKeys button{font:600 12px system-ui;min-height:36px;border-radius:9px;padding:5px 9px;gap:4px;border:0}
+#fpv.mobile #tapArm{background:var(--lime);color:#152021;min-width:55px}
+#fpv.mobile #tapArm.on{background:#ff997a}
+#fpv.mobile #hint{bottom:auto;top:48%;transform:translate(-50%,-50%);padding:8px 13px;width:min(275px,80vw);line-height:1.35;pointer-events:none}
+#fpv.mobile #display{height:min(75vw,86dvh);width:min(97vw,158dvh)}
+#fpv.mobile #fingers .thumb{width:min(38vw,43dvh,205px);aspect-ratio:1;position:absolute;bottom:max(15px,env(safe-area-inset-bottom));border:1px solid #fff7;box-shadow:0 1px 5px #0004;border-radius:24%;background:linear-gradient(#fff5,#fff5) center/100% 1px no-repeat,linear-gradient(#fff5,#fff5) center/1px 100% no-repeat,#09151c48;pointer-events:auto;touch-action:none}
+#leftPad{left:calc(var(--side) + 6px)}
+#rightPad{right:calc(var(--side) + 6px)}
+#fpv.mobile .thumb i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#d4fc66cf;border-radius:50%;width:18%;aspect-ratio:1;border:2px solid #fff9;box-shadow:0 0 0 5px #0003;pointer-events:none}
+#fpv.mobile #leftPad i{top:89%}
+@media(orientation:portrait){
+ #fpv.mobile #setup{background:linear-gradient(#04121670,#06131899 33%,#061318cc 90%)}
+ #fpv.mobile #setup main{margin:22px auto}
+ #fpv.mobile h1{font-size:clamp(30px,8.5vw,46px)}
+ #fpv.mobile #toolbar button svg:not(#tapFull svg),#fpv.mobile .brand span{display:none}
+ #fpv.mobile #toolbar button,#fpv.mobile #flightKeys button{font-size:11px;padding:5px 7px}
+ #fpv.mobile #toolbar{right:5px}
+ #fpv.mobile #flightKeys{left:5px}
+ #fpv.mobile #tapArm{min-width:44px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #fpv.mobile #setup{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(5px,env(safe-area-inset-bottom));background:linear-gradient(90deg,#071014dc,#0915147a 38%,#071518cd)}
+ #fpv.mobile #setup main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;column-gap:5%;width:100%;margin:6px auto;grid-template-rows:auto auto auto auto 1fr}
+ #fpv.mobile #setup main>*{grid-column:1}
+ #fpv.mobile #setup main #choices{grid-column:2;grid-row:1/6;align-self:center;gap:6px;max-width:400px}
+ #fpv.mobile #setup main h1{font-size:clamp(24px,4.2vw,39px);margin:5px 0 9px}
+ #fpv.mobile #setup main:has(#fly) h1{font-size:clamp(32px,6.6vw,68px)}
+ #fpv.mobile .tiny{font-size:10px}
+ #fpv.mobile p,#fpv.mobile #note,#fpv.mobile #readyState,#fpv.mobile #radioStatus{font-size:12px;line-height:1.35;margin:0}
+ #fpv.mobile #setup button{min-height:37px;padding:7px 10px;font-size:13px}
+ #fpv.mobile #setup button.link{min-height:29px;padding:4px 8px}
+ #fpv.mobile #setup button.panel{min-height:50px;padding:6px 13px;gap:12px}
+ #fpv.mobile .panel b{font-size:15px}
+ #fpv.mobile .panel small{font-size:12px}
+ #fpv.mobile #setup #fly{margin-top:0;font-size:17px;min-height:43px}
+ #fpv.mobile #setup input[type=range]{margin:0;height:18px}
+ #fpv.mobile #setup .seg,#fpv.mobile #setup .smallRow{margin:0}
+ #fpv.mobile #setup main:has(#rates) .stack{gap:3px}
+ #fpv.mobile #setup main:has(#rates) .row{font-size:12px}
+ #fpv.mobile #stix{margin:6px 0}
+ #fpv.mobile .gimbal{width:min(24dvh,12vw);height:min(24dvh,12vw)}
+ #fpv.mobile #values{font-size:11px;line-height:1.55}
+ #fpv.mobile #setup footer{font-size:11px}
+ #fpv.mobile #hint{width:36vw;font-size:12px}
+}
+@media(orientation:landscape) and (max-height:340px){#fpv.mobile #setup footer{display:none}#fpv.mobile #setup main{margin-block:auto;padding-block:4px}#fpv.mobile #setup main:has(#rates){padding-block:0}}
 `;document.head.append(cs);
 // World units in PlayCanvas. Body +Y up, -Z forward. Pitch up positive.
 const scale=.15, radius=.018, home=[2.897,-.032,-3.53], heading=137.42;
@@ -116397,13 +116461,95 @@ const names=['Gas','Yaw','Pitch','Roll'];
 const instructions=['Linkerstick helemaal omhoog','Linkerstick helemaal naar rechts','Rechterstick helemaal naar voren','Rechterstick helemaal naar rechts'];
 const reverse=['Linkerstick helemaal omlaag','Linkerstick helemaal naar links','Rechterstick naar je toe','Rechterstick helemaal naar links'];
 function show(id,subtitle,title,desc,html,sticks=false){
- page=id;mode='menu';$('setup').hidden=false;$('hud').hidden=true;document.body.classList.remove('flying');
+ page=id;mode='menu';$('setup').scrollTop=0;$('setup').hidden=false;$('hud').hidden=true;document.body.classList.remove('flying');
  $('section').textContent=subtitle;$('title').textContent=title;$('desc').textContent=desc;$('choices').innerHTML=html;
  $('stix').hidden=!sticks;$('note').textContent='';aims.forEach(el=>el.hidden=true);
  if($('back'))$('back').onclick=menu;
 }
-function padList(){try{return Array.from(navigator.getGamepads()).filter(p=>p&&p.connected&&p.axes.length>=4)}catch{return []}}
+function padList(){return readRadios()}
 let started=false;
+const mobile=navigator.maxTouchPoints>0&&(matchMedia('(any-pointer:coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent));
+const touchInput=[0,0,0,0], fingers=[null,null];
+let radioState='Geen zender zichtbaar';
+function readRadios(){
+ let seen=[];
+ try{
+  if(!navigator.getGamepads){radioState='Gamepad API ontbreekt';return []}
+  seen=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected);
+ }catch{radioState='Controller geblokkeerd';return []}
+ const valid=seen.filter(p=>p.axes.length>=4);
+ radioState=valid.length?'Zender gevonden':seen.length?'Slechts '+Math.max(...seen.map(p=>p.axes.length))+' van 4 assen':'Geen zender zichtbaar';
+ return valid;
+}
+function radioCheck(){
+ if(!mobile||mode!=='menu')return;
+ const touch=keyboard==='touch';
+ if(touch||!pad){
+  $('device').textContent=touch?'Schermsticks':radioState;
+  $('link').classList.toggle('connected',touch);
+ }
+ const status=$('radioStatus');
+ if(!status)return;
+ const line=pad?pad.axes.slice(0,8).map((a,i)=>'A'+(i+1)+' '+Math.round(a*100)+'%').join('   '):radioState+' · Kies USB Joystick op de zender, beweeg de sticks en druk op een knop.';
+ if(status.textContent!==line)status.textContent=line;
+ $('calib').disabled=!pad;
+ $('calib').classList.toggle('primary',!!pad&&!profile);
+ $('touch')?.classList.toggle('primary',!pad);
+}
+function syncTouch(){
+ if(!mobile)return;
+ const touch=keyboard==='touch';
+ $('fingers').hidden=!touch;
+ const label=armed?'Disarm':'Arm';
+ if($('tapArm').textContent!==label)$('tapArm').textContent=label;
+ $('tapArm').classList.toggle('on',armed);
+}
+function releaseTouch(){
+ if(!mobile)return;
+ touchInput.fill(0);fingers.fill(null);
+ for(const dot of $('fingers').querySelectorAll('i'))dot.removeAttribute('style');
+}
+function fullMobile(){
+ if(!document.fullscreenElement&&document.documentElement.requestFullscreen)
+  document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+ else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+function mountMobile(){
+ if(!mobile)return;
+ root.classList.add('mobile');
+ $('hud').insertAdjacentHTML('beforeend','<div id="fingers" hidden><div id="leftPad" class="thumb" aria-label="Gas en yaw"><i></i></div><div id="rightPad" class="thumb" aria-label="Pitch en roll"><i></i></div></div><div id="flightKeys">'+button('tapArm','Arm')+button('tapReset','Reset')+'</div>');
+ if(document.fullscreenEnabled){
+  $('toolbar').insertAdjacentHTML('beforeend',button('tapFull','<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>'));
+  $('tapFull').ariaLabel='Volledig scherm';$('tapFull').onclick=fullMobile;
+ }
+ $('tapArm').onclick=()=>{arm();syncTouch()};
+ $('tapReset').onclick=()=>{restart();syncTouch()};
+ ['leftPad','rightPad'].forEach((id,j)=>{
+  const el=$(id),dot=el.firstElementChild;
+  function move(e){
+   if(e.pointerId!==fingers[j]||keyboard!=='touch'||mode!=='flight')return;
+   const box=el.getBoundingClientRect();
+   const x=clamp(((e.clientX-box.left)/box.width-.5)/.39,-1,1);
+   const y=clamp(((e.clientY-box.top)/box.height-.5)/.39,-1,1);
+   const curve=v=>Math.sign(v)*Math.pow(clamp((Math.abs(v)-.055)/.945,0,1),1.35);
+   touchInput[j*2]=j?curve(-y):(1-y)/2;touchInput[j*2+1]=curve(x);
+   dot.style.left=(50+x*39)+'%';dot.style.top=(50+y*39)+'%';
+  }
+  el.onpointerdown=e=>{
+   if(fingers[j]!=null)return;
+   e.preventDefault();el.setPointerCapture(e.pointerId);fingers[j]=e.pointerId;move(e)
+  };
+  el.onpointermove=move;
+  el.onpointerup=el.onlostpointercapture=el.onpointercancel=e=>{
+   if(e.pointerId!==fingers[j])return;
+   fingers[j]=null;touchInput[j*2]=touchInput[j*2+1]=0;dot.removeAttribute('style');
+   if(e.type==='pointercancel'&&armed)stop('Aanraking onderbroken');
+  };
+ });
+ window.addEventListener('blur',releaseTouch);
+ window.addEventListener('orientationchange',()=>{if(armed&&keyboard==='touch')stop('Scherm gedraaid');releaseTouch()});
+}
+
 const pref=(key,def)=>{try{return localStorage.getItem('zw3.'+key)??def}catch{return def}};
 const keep=(key,value)=>{try{localStorage.setItem('zw3.'+key,String(value))}catch{}};
 let lastPreset=pref('controller',''),osd=pref('osd','1')==='1',props=pref('props','1')==='1',batteryUsed=0,flightTime=0,setupKey='',lastLink='',lastInputs='';
@@ -116414,7 +116560,7 @@ const icons={
  lens:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m6 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
  osd:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8m-4-4v8'};
 const ico=(k,n=22)=>'<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>';
-const tuneKey=()=> 'zwevezele.tune.v2.'+JSON.stringify(keyboard?['keyboard']:[profile?.id,profile?.name]);
+const tuneKey=()=> 'zwevezele.tune.v2.'+JSON.stringify(keyboard?[keyboard==='touch'?'touch':'keyboard']:[profile?.id,profile?.name]);
 function applyTune(){
  let t={};try{t=JSON.parse(localStorage.getItem(tuneKey())||'{}')||{}}catch{}
  const bound=(v,a,b,d)=>Number.isFinite(v)?clamp(v,a,b):d;
@@ -116446,17 +116592,21 @@ function menu(){
  if(stage||bind||page==='save')profile=null;
  stage=bind=null;autoProfile();applyTune();
  show('menu','Zwevezele   /   België','Speelplein','',
- row('controller','Controller',keyboard?'Toetsenbord':profile?.name||'Instellen')+
+ row('controller','Controller',keyboard==='touch'?'Schermsticks':keyboard?'Toetsenbord':profile?.name||'Instellen')+
  row('drone','Drone',rate+'°/s   ·   '+Math.round(punch*100)+'% punch')+
  button('fly',ico('fly',21)+' Fly','primary')+
  '<div id="readyState"></div>');
  $('controller').onclick=controllerPage;$('drone').onclick=dronePage;$('fly').onclick=launch;
- updateReady();lastInputs=padList().map(g=>g.index+g.id).join();
+ updateReady();radioCheck();lastInputs=padList().map(g=>g.index+g.id).join();
 }
 function updateReady(){
  const loaded=window.parkHandle?.state.loaded,ok=keyboard||compatible(profile,pad);
  $('fly').disabled=!ok||!loaded;
  $('controller').classList.toggle('needs',!ok);
+ if(mobile){
+  $('readyState').textContent=!ok?(pad?'Kalibreer je zender bij Controller.':'Kies bij Controller je USB-zender of schermsticks.'):!loaded?'Scène wordt geladen…':keyboard==='touch'?'Links gas en yaw · Rechts pitch en roll':'Tik op Arm met het gas onderaan.';
+  return;
+ }
  $('readyState').textContent=!ok?(pad?'Stel je controller in om te vliegen.':'Beweeg een stick of kies toetsenbord bij Controller.'):!loaded?'Scène wordt geladen…':keyboard?'W/S gas  ·  A/D yaw  ·  Pijltjes sturen':'Spatie of armschakelaar om te armen';
 }
 function ready(){
@@ -116465,12 +116615,15 @@ function ready(){
 }
 function controllerPage(){
  const list=padList(),select=list.length>1?'<select id="pads" aria-label="Zender">'+list.map(g=>'<option value="'+g.index+'">'+esc(g.id)+'</option>').join('')+'</select>':'';
- show('controls','Instellingen','Controller',keyboard?'W/S voor gas, A/D voor yaw en pijltjes voor pitch en roll.':profile?'Actieve preset · '+profile.name:'Sluit je zender aan via USB Joystick en beweeg een stick. Kies een preset of kalibreer je sticks.',select+
+ show('controls','Instellingen','Controller',mobile?(keyboard==='touch'?'Schermsticks actief. Laat links los voor nul gas.':profile?'Actieve preset · '+profile.name:'Kies je zender of vlieg met twee duimen.'):keyboard?'W/S voor gas, A/D voor yaw en pijltjes voor pitch en roll.':profile?'Actieve preset · '+profile.name:'Sluit je zender aan via USB Joystick en beweeg een stick. Kies een preset of kalibreer je sticks.',select+
+ (mobile?'<div id="radioStatus"></div>':'')+
  (saved.length?button('presets','Preset kiezen'):'')+button('calib','Sticks kalibreren',!keyboard&&!profile?'primary':'')+
- (!keyboard?button('demo','Toetsenbord gebruiken','link'):button('radio','Zender gebruiken','link'))+back(),!keyboard&&!!profile);
+ (mobile?(keyboard==='touch'?button('radio','Zender gebruiken'):button('touch','Schermsticks gebruiken',!pad?'primary':'')):!keyboard?button('demo','Toetsenbord gebruiken','link'):button('radio','Zender gebruiken','link'))+back(),!keyboard&&!!profile);
  if($('pads')){$('pads').value=pad?.index??list[0].index;$('pads').onchange=()=>{keyboard=false;selected=+$('pads').value;pad=list.find(g=>g.index===selected);profile=saved.find(p=>compatible(p,pad))||null;controllerPage()}}
  if($('presets'))$('presets').onclick=loadPresets;
  $('calib').onclick=()=>{keyboard=false;profile=null;calibrate()};
+ if($('touch'))$('touch').onclick=()=>{keyboard='touch';profile=null;ready()};
+ radioCheck();
  if($('demo'))$('demo').onclick=()=>{keyboard=true;profile=null;ready()};
  if($('radio'))$('radio').onclick=()=>{keyboard=false;autoProfile();controllerPage()};
 }
@@ -116499,7 +116652,7 @@ function launch(){
  updateReady();if($('fly').disabled)return;
  $('setup').hidden=true;$('hud').hidden=false;document.body.classList.add('flying');mode='flight';
  if(!started){started=true;restart()}else stop('Terug bij de drone');
- hudUpdate(controls());syncView();
+ releaseTouch();syncTouch();hudUpdate(controls());syncView();
 }
 
 
@@ -116575,6 +116728,7 @@ function sample(now){
  }
 }
 function controls(){
+ if(keyboard==='touch')return touchInput.slice();
  if(keyboard){
   const down=k=>+keys.has('Key'+k);
   return [down('W')?.48:down('S')?0:released?.302:0,(down('D')-down('A'))*.47,(keys.has('ArrowUp')-keys.has('ArrowDown'))*.46,(keys.has('ArrowRight')-keys.has('ArrowLeft'))*.46];
@@ -116731,13 +116885,16 @@ function instruments(dt){
 }
 
 
-function info(msg,detail){$('hint').hidden=false;$('hint').innerHTML='<b>'+msg+'</b><br>'+detail}
-function restart(){
+function info(msg,detail){
+ if(mobile&&msg==='Klaar om te armen')detail=keyboard==='touch'?'Tik op Arm. Links gas en yaw, rechts pitch en roll.':'Gas onderaan en tik op Arm of gebruik je schakelaar.';
+ if(mobile&&detail.includes('R terug'))detail='Gas laag en tik op Arm. Reset brengt je terug naar de start.';
+ $('hint').hidden=false;$('hint').innerHTML='<b>'+msg+'</b><br>'+detail}
+function restart(){releaseTouch();
  reset();flightTime=batteryUsed=0;swReady=!switchState();armedEdge=!swReady;
  $('armed').hidden=!osd;$('armed').textContent='DISARMED';$('armed').className='';
  info('Klaar om te armen', (profile?.aux?'Schakelaar of spatie':'Spatie')+' om te armen · R herstart · L lens · F volledig scherm · Esc menu');
 }
-function stop(why){
+function stop(why){releaseTouch();
  armed=false;advanceProps(0);reason=why;keys.clear();vel.set(0,0,0);omega.set(0,0,0);
  swReady=!switchState();armedEdge=!swReady;throttle=acc=impact=wash=catchEnergy=0;released=false;
  $('armed').hidden=!osd;$('armed').textContent='DISARMED';$('armed').className='';
@@ -116787,6 +116944,7 @@ function poll(dt){
    $('link').classList.toggle('connected',!!pad);
    $('device').textContent=pad?pad.id.split(' (')[0]+' · '+pad.axes.length+' assen':'Wachten op controller';
    $('load').textContent=window.parkHandle?.state.loaded?'●  Scène geladen':'Speelplein laden · '+Math.min(99,Math.floor(window.parkHandle?.state.progress||0))+'%';
+   radioCheck();
    if(!$('stix').hidden){
     meters(stickPreview());
    }
@@ -116807,10 +116965,10 @@ function poll(dt){
   acc+=Math.min(.12,dt);
   while(acc>=1/240&&armed){tick(1/240,u);acc-=1/240}
  }
- instruments(dt);
+ syncTouch();instruments(dt);
  if(now-lastHUD>80){hudUpdate(u);lastHUD=now}
 }
-menu();
+mountMobile();menu();
 window.fpvSim={cable,update:poll,pose:cameraPose,init(){if(!new URL(location.href).searchParams.has('lens'))setLens(pref('lens','1')==='1');else syncView()}};
 
 }
