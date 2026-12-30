@@ -116287,7 +116287,15 @@ html:not(.o4fish) #fpv .pair i{top:64%;height:19%;width:13%}
 #fpv .netInfo{color:#c3cecf;font-size:12px;line-height:1.55}
 #fpv #netToast,#fpv .pilotTag{position:absolute;background:#0a141bee;border-radius:9px;color:white;font:600 13px "Segoe UI",sans-serif;pointer-events:none}
 #fpv #netToast{bottom:9%;left:50%;transform:translateX(-50%);padding:10px 16px;z-index:30}
-#fpv .pilotTag{transform:translate(-50%,-100%);white-space:nowrap;padding:3px 9px;border-bottom:2px solid var(--paint);font-size:12px}
+#fpv .pilotTag{top:0;left:0;will-change:transform;white-space:nowrap;padding:3px 9px;border-bottom:2px solid var(--paint);font-size:12px}
+#fpv #flightRoster{position:absolute;left:16px;top:14px;display:grid;gap:4px;padding:8px 11px;background:#0b141ad4;border:1px solid #ffffff36;border-radius:12px;font:600 13px/18px "Segoe UI",sans-serif;text-shadow:none}
+#fpv #flightRoster>div{display:flex;align-items:center;gap:9px}
+#fpv #flightRoster i{background:var(--paint);width:8px;height:8px;border-radius:50%;box-shadow:0 0 7px color-mix(in srgb,var(--paint) 40%,transparent)}
+#fpv #flightRoster b{max-width:122px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fpv #flightRoster small{margin-left:auto;color:#c1cdcf;font-weight:500;font-size:11px}
+#fpv #hud:has(#flightRoster:not([hidden])) #armed{left:50%;transform:translateX(-50%)}
+#fpv #hud:has(#flightRoster:not([hidden])) #batteryOSD{transform:translateY(80px)}
+@media(max-height:650px){#fpv #flightRoster{top:8px;left:8px;gap:1px;font-size:11px;line-height:15px;padding:6px 9px}}
 #fpv .pilotTag:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 4px);border:4px solid transparent;border-top-color:var(--paint);border-bottom:0}
 @media(max-height:560px){#fpv .flyRow{margin:0}#fpv #pilots>div{padding:2px 0}#fpv .netInfo{font-size:11px}#fpv #setup .flyRow #multi{padding:3px}}
 @media(max-width:395px){#fpv #multi{font-size:12px}#fpv #room{letter-spacing:0;font-size:14px}}
@@ -116480,7 +116488,10 @@ function tick(dt,u){
  // Smoothly trim peak thrust. Keep spool response and the lower 68% unchanged.
  const top=clamp((throttle-.68)/.32,0,1);
  const peakScale=1-.12*top*top*(3-2*top);
- const baseThrust=9.81*5.2*throttle*(.48+.52*throttle+punch*.55*Math.max(0,throttle-.302))*peakScale;
+ const delta=throttle-.302;
+ const fade=clamp(delta<0?-delta/.052:(delta-.05)/.10,0,1);
+ const motor=throttle-.72*delta*(1-fade*fade*(3-2*fade));
+ const baseThrust=9.81*5.2*motor*(.48+.52*motor+punch*.55*Math.max(0,motor-.302))*peakScale;
  // Trim only the net punch above 68%. Same gravity, low-stick thrust and coast.
  const boost=1-.20*top*top*(2-top);
  const thrust=top>0 ? 9.81+(baseThrust-9.81)*boost : baseThrust;
@@ -116985,8 +116996,10 @@ floating.innerHTML=`<div id="propFilm"></div>
  <g id="batSym"><rect x="1" y="2" width="14" height="27" stroke="white" fill="none" stroke-width="2"/><path d="M5 0h6v4H5zM2 9h12v19H2z"/></g>
  <g id="signalSym"><path d="M0 16h3v7H0zm6-4h3v11H6zm6-4h3v15h-3zm6-5h3v20h-3z"/></g>
 </defs>
+<g id="batteryOSD">
 <g transform="translate(43,79)"><use href="#batSym"/><text id="pack" x="27" y="25"></text></g>
 <g transform="translate(43,116)"><use href="#batSym"/><text id="cell" x="27" y="25"></text></g>
+</g>
 <text x="1155" y="109" text-anchor="end" id="alt"></text>
 <g id="horizon" transform="translate(600 188)"><path d="M-102 0h204" stroke="white" stroke-width="3" stroke-dasharray="9 16"/></g>
 <g transform="translate(1004,213)">
@@ -117162,8 +117175,11 @@ const squad=(()=>{
  const invite=normalize(location.hash.match(/^#join=([A-Za-z0-9-]+)$/)?.[1]||'');
  let code=valid(invite)?invite:'',name=nameOf(pref('pilot',''))||'Pilot '+randomCode().slice(0,3);
  let color=clamp(parseInt(pref('paint','0'))||0,0,3),tags=pref('tags',1)!=='0';
- let session=null,reason='',noticeTimer,rosterKey='';
+ let session=null,reason='',noticeTimer,rosterKey='',poseTime=0;
  const models=new Map();
+ const roster=document.createElement('aside');
+ roster.id='flightRoster';roster.hidden=true;roster.setAttribute('aria-label','Piloten in de lobby');
+ $('hud').append(roster);
  function toast(msg){
   if(!$('netToast'))root.insertAdjacentHTML('beforeend','<div role="status" id="netToast"></div>');
   const n=$('netToast');n.textContent=msg;n.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.hidden=true,4000);
@@ -117172,6 +117188,10 @@ const squad=(()=>{
   const s=session,team=s?.team||[],label=$('multiLabel');
   if(label)label.textContent=s?.ready?'Lobby · '+team.length+'/4':s?'Verbinden…':'Multiplayer';
   $('multi')?.classList.toggle('joined',!!s?.ready);
+  roster.hidden=!s?.ready;
+  if(s?.ready){
+   roster.innerHTML=team.map(([id,n,c,p])=>'<div style="--paint:'+colors[c]+'"><i></i><b>'+esc(n)+'</b><small>'+(id===s.id?'Jij':id===0?'Host':!p?'Menu':p[10]?'Fly':'Idle')+'</small></div>').join('');
+  }else roster.replaceChildren();
   if(s?.ready&&$('pilots')){
    $('pilots').innerHTML=team.map(([id,n,c,p])=>'<div><i style="background:'+colors[c]+'"></i><b>'+esc(n)+'</b><small>'+(id===s.id?'Jij · ':'')+(id===0?'Host · ':'')+(!p?'Menu':p[10]?'In vlucht':'Aan de grond')+'</small></div>').join('');
    $('netCount').textContent=team.length+' / 4';
@@ -117232,19 +117252,24 @@ const squad=(()=>{
  function teamOK(team){
   return Array.isArray(team)&&team.length>0&&team.length<=4&&team.every(r=>Array.isArray(r)&&r.length===4&&slot(r[0])&&nameOf(r[1])&&slot(r[2])&&safePose(r[3])!==undefined)&&new Set(team.map(r=>r[0])).size===team.length;
  }
- function apply(s,team){
+ function apply(s,team,times){
   s.team=team;
-  const key=JSON.stringify(team.map(([i,n,c,p])=>[i,n,c,p?.[10]]));
+  let key='';
+  for(const r of team)key+=r[0]+':'+r[1]+':'+r[2]+':'+(r[3]?.[10]??'-')+'|';
   if(key!==rosterKey){rosterKey=key;refresh()}
-  receive(team,s.id);
+  if(!s.host)for(let i=0;i<team.length;i++)if(team[i][0]!==s.id)receive(team[i],times?.[i]);
+  for(const [id,m] of models)if(!team.some(r=>r[0]===id&&r[3])){
+   m.destroy();models.delete(id);
+  }
  }
  function send(c,data){
-  if(c.open&&c.dataChannel?.bufferedAmount<16384)try{c.send(JSON.stringify(data))}catch{c.close()}
+  if(c.open&&c.dataChannel?.bufferedAmount<4096)try{c.send(JSON.stringify(data))}catch{c.close()}
  }
  function snapshot(s){
-  const team=[[0,name,color,sample()],...Array.from(s.guests.values(),g=>g.row)];
+  const team=[[0,name,color,sample()]],times=[poseTime||performance.now()];
+  for(const g of s.guests.values()){team.push(g.row);times.push(g.stamp)}
   apply(s,team);
-  for(const [c,g] of s.guests)send(c,[g.row[0],team]);
+  for(const [c,g] of s.guests)send(c,[g.row[0],team,times]);
  }
  function wire(s,c){
   const current=()=>session===s;
@@ -117272,12 +117297,16 @@ const squad=(()=>{
      clearTimeout(deadline);s.guests.set(c,{row:[id,nameOf(d[1]),paint,null],at:now});snapshot(s);
      toast(nameOf(d[1])+' doet mee');return;
     }
-    if(now-last<12||d[0]!=='p'||safePose(d[1])===undefined)return;
-    last=now;g.at=now;g.row[3]=d[1];
+    if(d[0]!=='p'||safePose(d[1])===undefined)return;
+    if(now-last>100){g.burst=0;last=now}
+    if(++g.burst>8)return;
+    g.at=now;g.row[3]=d[1];g.stamp=Number.isFinite(d[2])?d[2]:now;
+    // Play the original guest samples immediately. The host clock only relays them.
+    receive(g.row,g.stamp);
    }else{
     if(d[0]==='full')return end(s,'Lobby vol. Er kunnen vier piloten meedoen.');
     if(!slot(d[0])||!d[0]||!teamOK(d[1])||!d[1].some(r=>r[0]===d[0]))return;
-    s.last=now;s.id=d[0];apply(s,d[1]);if(!s.ready)connected(s);
+    s.last=now;s.id=d[0];apply(s,d[1],d[2]);if(!s.ready)connected(s);
    }
   });
   c.on('close',()=>{
@@ -117332,7 +117361,7 @@ const squad=(()=>{
     if(host){
      for(const [c,g] of s.guests)if(now-g.at>18000)c.close();
      if(s.guests.size)snapshot(s);
-    }else send(s.uplink,['p',sample()]);
+    }else send(s.uplink,['p',sample(),poseTime||now]);
    },1000/30);
   }catch{end(s,'Verbinding niet beschikbaar.')}
  }
@@ -117344,7 +117373,63 @@ const squad=(()=>{
    if(!hit(x,y,z))pos.set(x,y,z);
   }
  }
- // Three draw calls per quad. Each counter-rotating pair shares its geometry.
+ // One reusable world-space ribbon per remote quad. No trail data goes over the network.
+ function ribbon(app,rgb,id){
+  const N=32,life=820,step=28;
+  const path=Array.from({length:N},()=>new Vec3()),ages=new Float64Array(N);
+  const xyz=new Float32Array(6*N),rgba=new Uint8Array(8*N),idx=new Uint16Array((N-1)*6);
+  for(let i=0;i<N;i++){
+   rgba.set(rgb,i*8);rgba.set(rgb,i*8+4);
+   const k=i*2;
+   if(i<N-1)idx.set([k,k+1,k+2,k+2,k+1,k+3],6*i);
+  }
+  const mesh=new Mesh(app.graphicsDevice),mat=new StandardMaterial();
+  mesh.setPositions(xyz);mesh.setColors32(rgba);mesh.setIndices(idx);mesh.update();
+  mat.useLighting=false;mat.useSkybox=false;mat.diffuse.set(0,0,0);mat.emissive.set(1,1,1);
+  mat.emissiveVertexColor=true;mat.opacityVertexColor=true;mat.opacityVertexColorChannel='a';
+  mat.blendType=2;mat.depthWrite=false;mat.cull=0;mat.update();
+  const e=new Entity('Trail '+id,app);
+  e.addComponent('render',{meshInstances:[new MeshInstance(mesh,mat)],castShadows:false,receiveShadows:false});
+  e.enabled=false;app.root.addChild(e);
+  let count=0,last=0;
+  const side=new Vec3(),dir=new Vec3(),eye=new Vec3(),prev=new Vec3();
+  function update(p,t,live,jump){
+   if(jump||!live||t-last>220||(count&&dir.sub2(p,path[0]).length()>.5)){
+    count=0;e.enabled=false;
+    if(!live||jump)return;
+   }
+   if(!count||t-last>=step){
+    count=Math.min(N,count+1);
+    for(let i=count-1;i>0;i--){path[i].copy(path[i-1]);ages[i]=ages[i-1]}
+    last=t;
+   }
+   path[0].copy(p);ages[0]=t;
+   while(count>1&&t-ages[count-1]>life)count--;
+   if(count<2)return;
+   let length=0;
+   prev.set(0,0,0);
+   for(let i=0;i<count;i++){
+    const v=path[i],fade=1-(t-ages[i])/life;
+    if(i)length+=dir.sub2(v,path[i-1]).length();
+    dir.sub2(path[Math.min(i+1,count-1)],path[Math.max(0,i-1)]);
+    eye.sub2(pos,v);
+    side.cross(dir,eye);
+    if(side.length()<1e-8)side.copy(prev);else side.normalize();
+    if(side.dot(prev)<0)side.mulScalar(-1);
+    prev.copy(side);
+    side.mulScalar(scale*.037*(.15+.85*fade));
+    const j=i*6;
+    xyz[j]=v.x-side.x;xyz[j+1]=v.y-side.y;xyz[j+2]=v.z-side.z;
+    xyz[j+3]=v.x+side.x;xyz[j+4]=v.y+side.y;xyz[j+5]=v.z+side.z;
+    rgba[8*i+3]=rgba[8*i+7]=215*fade*fade*clamp((eye.length()-.04)/.14,0,1);
+   }
+   e.enabled=length>.008;
+   if(!e.enabled)return;
+   for(let i=count;i<N;i++)xyz.copyWithin(6*i,(count-1)*6,count*6);
+   mesh.setPositions(xyz);mesh.setColors32(rgba);mesh.update();
+  }
+  return {update,destroy(){e.destroy();mesh.destroy();mat.destroy()}};
+ }
  function drone(app,id,c){
   const rgb=colors[c].slice(1).match(/../g).map(v=>parseInt(v,16)),dark=[47,53,60],silver=[125,137,144];
   const mat=new StandardMaterial();
@@ -117392,32 +117477,52 @@ const squad=(()=>{
   }
   frame.enabled=false;frame.setLocalScale(scale,scale,scale);app.root.addChild(frame);
   const tag=document.createElement('span');tag.className='pilotTag';tag.style.setProperty('--paint',colors[c]);tag.hidden=true;$('hud').append(tag);
-  return {frame,rotors,c,tag,angle:0,position:new Vec3(),rotation:new Quat(),target:new Quat(),samples:[],
-   destroy(){tag.remove();frame.destroy();meshes.forEach(m=>m.destroy());mat.destroy();app.renderNextFrame=true}};
+  const trail=ribbon(app,rgb,id);
+  return {frame,rotors,c,tag,trail,angle:0,position:new Vec3(),rotation:new Quat(),target:new Quat(),samples:[],
+   destroy(){trail.destroy();tag.remove();frame.destroy();meshes.forEach(m=>m.destroy());mat.destroy();app.renderNextFrame=true}};
  }
  function dispose(){for(const m of models.values())m.destroy();models.clear()}
- function receive(team,own){
+ function receive(row,stamp){
   const app=window.parkHandle?.app;
   if(!app)return;
-  for(const [id,m] of models)if(!team.some(r=>r[0]===id&&r[2]===m.c&&r[3])){
-   m.destroy();models.delete(id);
+  const [id,n,c,p]=row;
+  let m=models.get(id);
+  if(m&&(!p||m.c!==c)){
+   m.destroy();models.delete(id);m=null;
   }
-  const t=performance.now();
-  for(const [id,n,c,p] of team){
-   if(id===own||!p)continue;
-   if(!models.has(id))models.set(id,drone(app,id,c));
-   const m=models.get(id);
-   m.name=nameOf(n);m.samples.push({t,p});
-   if(m.samples.length>8)m.samples.shift();
+  if(!p)return;
+  if(!m){m=drone(app,id,c);m.name=nameOf(n);models.set(id,m)}
+  const now=performance.now(),src=Number.isFinite(stamp)&&stamp>=0&&stamp<1e12?stamp:now;
+  if(src===m.src)return;
+  const offset=now-src;
+  if(m.src===undefined||src<m.src||now-m.seen>400||Math.abs(offset-m.offset)>300){
+   m.offset=offset;m.samples.length=0;
+  }else{
+   // Follow slow clock drift without folding packet jitter into the flight path.
+   m.offset+=clamp((offset-m.offset)*.035,-.45,.45);
   }
+  m.src=src;m.seen=now;
+  m.samples.push({t:src+m.offset,p});
+  if(m.samples.length>12)m.samples.shift();
  }
  const invView=new Quat(),rel=new Vec3();
+ let bounds;
+ const invalidate=()=>{bounds=null};
+ window.addEventListener('resize',invalidate);window.addEventListener('o4scale',invalidate);
  function render(entity){
+  // Timestamp the actual physics frame, not the next network timer tick.
+  poseTime=performance.now();
   if(!models.size)return;
-  const now=performance.now(),time=now-70,app=window.parkHandle.app;
+  const now=poseTime,time=now-78,app=window.parkHandle.app;
   invView.copy(view).invert();
-  const rect=app.graphicsDevice.canvas.getBoundingClientRect();
+  if(mode!=='flight')bounds=null;
+  const rect=mode==='flight'&&tags?(bounds??=app.graphicsDevice.canvas.getBoundingClientRect()):null;
   for(const m of models.values()){
+   updateModel(m,entity,now,time,rect);
+  }
+  app.renderNextFrame=true;
+ }
+ function updateModel(m,entity,now,time,rect){
    const q=m.samples;
    while(q.length>1&&q[1].t<=time)q.shift();
    const a=q[0],b=q[1]||a,p=a.p,r=b.p;
@@ -117428,31 +117533,32 @@ const squad=(()=>{
    m.rotation.set(p[3],p[4],p[5],p[6]);m.target.set(r[3],r[4],r[5],r[6]);
    m.rotation.slerp(m.rotation,m.target,jump?1:mix).normalize();
    rel.sub2(m.position,pos);const d=rel.length();
-   m.frame.enabled=d>.035&&now-b.t<2200;
-   m.tag.hidden=true;
-   if(!m.frame.enabled)continue;
+   m.frame.enabled=d>.035&&now-m.seen<1500;
+   m.trail?.update(m.position,now,!jump&&now-m.seen<200&&mode==='flight',jump);
+   if(!m.frame.enabled){if(!m.tag.hidden)m.tag.hidden=true;return}
    m.frame.setPosition(m.position);m.frame.setRotation(m.rotation);
    m.angle=(m.angle+Math.min(60,now-(m.at||now))*r[10]*(.68+r[11]*1.3))%360;m.at=now;
    m.rotors.forEach((v,i)=>v.setLocalEulerAngles(0,i===0||i===3?m.angle:-m.angle,0));
-   if(!tags||mode!=='flight')continue;
-   invView.transformVector(rel,rel);if(rel.z>=-.008)continue;
+   const visible=!!rect&&project(m,entity,rect,d);
+   if(m.tag.hidden===visible)m.tag.hidden=!visible;
+ }
+ function project(m,entity,rect,d){
+   invView.transformVector(rel,rel);if(rel.z>=-.008)return false;
    let u,v;
    if(lensO4.active){
     const h=Math.hypot(rel.x,rel.y),theta=Math.atan2(h,-rel.z),z=theta*theta,[k,l,o,f]=lensO4.k;
-    if(theta>1.41)continue;
+    if(theta>1.41)return false;
     const gain=lensO4.f*theta*(1+z*(k+z*(l+z*(o+z*f))))/Math.max(1e-8,h);
     u=.5+rel.x*gain/3840;v=.5-rel.y*gain/2880;
    }else{
     const pt=entity.camera.worldToScreen(m.position);
     u=pt.x/rect.width;v=pt.y/rect.height;
    }
-   if(u<0||u>1||v<0||v>1)continue;
+   if(u<0||u>1||v<0||v>1)return false;
    const label=m.name+'  ·  '+Math.round(d/scale)+' m';
    if(m.tag.textContent!==label)m.tag.textContent=label;
-   m.tag.style.left=(rect.left+rect.width*u)+'px';
-   m.tag.style.top=(rect.top+rect.height*v-Math.min(88,10+rect.height*.007/d))+'px';m.tag.hidden=false;
-  }
-  app.renderNextFrame=true;
+   m.tag.style.transform='translate3d('+(rect.left+rect.width*u).toFixed(1)+'px,'+(rect.top+rect.height*v-Math.min(88,10+rect.height*.007/d)).toFixed(1)+'px,0) translate(-50%,-100%)';
+   return true;
  }
  return {lobby,refresh,spawn,render,init(){if(code)lobby()},cancel(){if(session&&!session.ready)end(session)}};
 })();
