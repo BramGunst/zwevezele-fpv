@@ -116515,7 +116515,7 @@ function loadPresets(){
 }
 function calibrate(){
  stage=bind=null;
- show('intro','Controller  /  Kalibratie','Sticks klaar?','Zet het gas helemaal onderaan en de andere assen in het midden. Zet schakelaars uit. Laat de sticks dan even stil.',primary('Nulstand meten')+back());
+ show('intro','Controller  /  Kalibratie','Sticks klaar?','Zet beide sticks in het midden, ook het gas. Laat ze even stil en zet schakelaars uit. Daarna meten we vol gas en minimumgas apart.',primary('Midden meten')+back());
  $('next').onclick=()=>{
   if(!pad){$('note').textContent='Nog geen zender. Beweeg de sticks of druk op een knop op je controller.';return}
   selected=pad.index;profile={id:pad.id,count:pad.axes.length,map:[],name:'Mijn zender'};
@@ -116524,13 +116524,15 @@ function calibrate(){
 }
 function step(n,phase){
  if(n===4){stage=null;saveScreen();return}
- stage.n=n;stage.phase=phase;stage.t=0;if(!phase)stage.i=-1;
+ stage.n=n;stage.phase=phase;stage.t=0;if(!phase){stage.i=-1;stage.previewAxis=-1}
  const title=phase===0?instructions[n]:phase===1?reverse[n]:'Terug naar het midden';
  show('cal','As '+(n+1)+' van 4   /   '+names[n],title,phase===2?'Laat de stick los en houd het gas onderaan.':'Houd even vast op het uiterste punt. Beweeg maar één as tegelijk.',button('again','Opnieuw beginnen','link')+back(),true);
  $('again').onclick=calibrate;
  const aim=aims[n>>1];aim.hidden=false;
- aim.style.left=(n%2?phase===0?90:phase===1?10:50:50)+'%';
- aim.style.top=(n===1?90:n===3||phase===2?50:phase?90:10)+'%';
+ aim.style.left=(n%2?phase===0?89:phase===1?11:50:50)+'%';
+ aim.style.top=(n===1?89:n===3||phase===2?50:phase?89:11)+'%';
+ if(n===0&&phase===1)$('desc').textContent='Ga voorbij het midden tot helemaal onderaan en houd daar even vast.';
+ if(n===1)$('desc').textContent='Houd het gas onderaan terwijl je de linkerstick zijwaarts beweegt.';
 }
 function sample(now){
  const a=pad.axes,s=stage,n=s.n;
@@ -116542,12 +116544,24 @@ function sample(now){
  const used=profile.map.map(m=>m.i);
  let i=s.i;
  if(!s.phase){
-  i=-1;let peak=.32;
+  i=-1;let peak=.04;
   a.forEach((v,j)=>{if(!used.includes(j)&&Math.abs(v-s.base[j])>peak){i=j;peak=Math.abs(v-s.base[j])}});
-  if(i<0){s.t=0;s.i=-1;return}
+  s.previewAxis=i;
+  if(i<0||peak<.32){s.t=0;s.i=-1;return}
   if(s.i!==i){s.i=i;s.t=0}
  }
  const value=a[i],center=s.base[i];
+ if(n===0&&s.phase===1){
+  // When the initial pose was already at low throttle, accept returning there.
+  // Otherwise require travel past centre so a pause at zero cannot become idle.
+  const dir=Math.sign(s.hi-center),fromStart=(value-center)*dir;
+  const startedLow=center*dir<-.55;
+  if(startedLow?fromStart>.08:fromStart>-.29){s.t=0;return}
+  if(!s.t||Math.abs(value-s.last)>.025){s.t=now;s.last=value}
+  if(now-s.t<320)return;
+  profile.map.push({i,center:value,lo:value,hi:s.hi});
+  step(1,0);return;
+ }
  if(!s.phase||s.phase===1&&n!==0){
   if(s.phase===1&&(value-center)*Math.sign(s.hi-center)>-.29){s.t=0;return}
   if(!s.t||Math.abs(value-s.last)>.045){s.t=now;s.last=value}
@@ -116570,10 +116584,32 @@ function controls(){
   let m=profile.map[n];if(!m)return 0;
   let d=pad.axes[m.i]-m.center,hi=m.hi-m.center;
   let q=!n||d*hi>=0?d/hi:-d/(m.lo-m.center);
-  const dz=n?.032:.012;return Math.sign(q)*clamp((Math.abs(q)-dz)/(1-dz),0,1);
+  if(!n)return clamp((q-.012)/.988,0,1);
+  return Math.sign(q)*clamp((Math.abs(q)-.032)/.968,0,1);
  });
 }
+function stickPreview(){
+ const u=controls().slice(),s=stage;
+ // Show physical throttle travel before the motor idle deadband.
+ const gas=profile?.map?.[0];
+ if(pad&&gas&&!keyboard)u[0]=clamp((pad.axes[gas.i]-gas.center)/(gas.hi-gas.center),0,1);
+ if(!pad||!s||s.phase<0)return u;
+ const n=s.n,i=s.phase?s.i:s.previewAxis;
+ if(!n)u[0]=.5;
+ if(!(i>=0))return u;
+ const base=s.base[i],delta=pad.axes[i]-base;
+ const travel=s.phase?s.hi-base:Math.sign(delta||1)*Math.max(.32,1-Math.sign(delta)*base);
+ if(!n){
+  const low=base*Math.sign(travel)<-.55?0:.5;
+  u[0]=clamp(low+(1-low)*delta/travel,0,1);
+ }else{
+  const scale=s.phase===2&&delta*travel<0?base-s.lo:travel;
+  u[n]=clamp(delta/scale,-1,1);
+ }
+ return u;
+}
 function meters(u){
+ u=u.map((v,i)=>Number.isFinite(v)?clamp(v,i?-1:0,1):0);
  const coords=[[u[1],1-2*u[0]],[u[3],-u[2]]];
  dots.forEach((e,i)=>{e.style.left=50+39*coords[i][0]+'%';e.style.top=50+39*coords[i][1]+'%'});
  $('values').innerHTML=u.map((v,i)=>names[i]+'<b>'+Math.round(v*100)+'%</b>').join('<br>');
@@ -116609,6 +116645,7 @@ function switchState(){
  if(!b||!pad)return false;
  return b.axis!=null?(pad.axes[b.axis]-b.off)/(b.on-b.off)>.65:!!pad.buttons[b.button]?.pressed;
 }
+
 
 
 const floating=document.createElement('div');
@@ -116751,12 +116788,7 @@ function poll(dt){
    $('device').textContent=pad?pad.id.split(' (')[0]+' · '+pad.axes.length+' assen':'Wachten op controller';
    $('load').textContent=window.parkHandle?.state.loaded?'●  Scène geladen':'Speelplein laden · '+Math.min(99,Math.floor(window.parkHandle?.state.progress||0))+'%';
    if(!$('stix').hidden){
-    const u=controls();
-    if(stage&&stage.phase>=0&&pad&&stage.i>=0){
-     let d=pad.axes[stage.i]-stage.base[stage.i];
-     u[stage.n]=stage.phase===0?clamp(Math.abs(d)/(stage.n?1:2),0,1):clamp(d/(stage.hi-stage.base[stage.i]),-1,1);
-    }
-    meters(u);
+    meters(stickPreview());
    }
    lastHUD=now;
   }
