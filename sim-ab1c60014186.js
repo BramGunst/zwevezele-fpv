@@ -116698,11 +116698,24 @@ const icons={
  osd:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8m-4-4v8'};
 const ico=(k,n=22)=>'<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>';
 const tuneKey=()=> 'zwevezele.tune.v2.'+JSON.stringify(keyboard?[keyboard==='touch'?'touch':'keyboard']:[profile?.id,profile?.name]);
+// Old calibrations often had no tune entry at all. Remember which were here
+// before the 20 degree default without rewriting any calibration or tune.
+const oldTiltKeys=(()=>{
+ const key='legacyTilt.v1';
+ try{
+  const stored=JSON.parse(pref(key,'null'));
+  if(Array.isArray(stored))return new Set(stored);
+ }catch{}
+ const ids=saved.map(p=>'zwevezele.tune.v2.'+JSON.stringify([p.id,p.name]));
+ keep(key,JSON.stringify(ids));
+ return new Set(ids);
+})();
 function applyTune(){
  let t={};try{t=JSON.parse(localStorage.getItem(tuneKey())||'{}')||{}}catch{}
  const bound=(v,a,b,d)=>Number.isFinite(v)?clamp(v,a,b):d;
  rate=bound(t.rate,200,1100,800);punch=bound(t.punch,0,1,.80);washGain=bound(t.washGain,0,1,.15);
- angle=bound(t.angle,0,60,20);tilt.setFromEulerAngles(angle,0,0);
+ const previousDefault=oldTiltKeys.has(tuneKey())||Number.isFinite(t.rate);
+ angle=bound(t.angle,0,60,previousDefault?6:20);tilt.setFromEulerAngles(angle,0,0);
 }
 function saveTune(){try{localStorage.setItem(tuneKey(),JSON.stringify({rate,punch,washGain,angle}))}catch{}}
 function compatible(p,g){
