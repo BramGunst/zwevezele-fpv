@@ -2,6 +2,14 @@
 
 [Vlieg op het speelplein](https://bramgunst.github.io/zwevezele-fpv/)
 
+## Free flight en Race
+
+Bij **Drone** stel je de camerahoek in van 0° tot 60°. De browser onthoudt de hoek per controllerpreset. De standaard is 6°.
+
+Kies **Race** voor de Boslus. Start vanaf de gewone plek en vlieg in de aangegeven richting door de limegroene poort. De klok start bij die eerste passage. Volg de stippellijn langs alle 26 poorten. Na de finish loopt de volgende ronde meteen door. Bij een gemiste poort vlieg je er opnieuw langs de voorkant door. R, disarmen of het menu openen breekt de lopende ronde af.
+
+Je persoonlijk record en je snelste rondes blijven in deze browser bewaard. Online kiest de host de modus voor iedereen. Een moduswissel brengt iedereen terug naar de start. De ranglijst toont de beste rondetijd per aanwezige piloot in de huidige race. Het zijn tijden die de simulator van elke speler zelf meet.
+
 ## Samen vliegen
 
 Kies **Multiplayer**, vul je pilootnaam in, kies een kleur en klik op **Lobby maken**.
