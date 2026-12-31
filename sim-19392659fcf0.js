@@ -116350,6 +116350,42 @@ html:not(.o4fish) #fpv .pair i{top:64%;height:19%;width:13%}
 #fpv #raceFlash{color:var(--split,var(--lime))}
 #fpv #raceStrip i{background:var(--split,var(--lime))}
 @media(max-width:890px){#fpv #raceDelta{font-size:11px}}
+#fpv #raceOptions #raceInfo{min-height:32px;display:flex;align-items:center;gap:7px;padding:4px 10px;background:#102123cf;border:1px solid #ffffff36;border-radius:9px;color:white;font:600 13px 'Segoe UI';flex:1;justify-content:space-between}
+#fpv #raceInfo small{font-size:11px;color:#c3d0d0}
+#fpv #raceInfo b{color:var(--lime)}
+#fpv #raceOptions #courseAA{padding-left:6px}
+#fpv #trackPicker{color:#f1f8f6;padding:24px;width:min(450px,94vw);max-height:90vh;background:#0b171c;border:1px solid #486062;border-radius:22px;box-shadow:0 24px 70px #0008;font:15px 'Segoe UI',sans-serif;pointer-events:auto}
+#fpv #trackPicker::backdrop{background:#030d13bb;backdrop-filter:blur(8px)}
+#fpv #trackPicker header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+#fpv #trackPicker h2{font-size:30px;line-height:1.2;letter-spacing:-1px;margin:6px 0}
+#fpv #trackPicker header small{font:700 12px Consolas,monospace;letter-spacing:2px;color:var(--lime)}
+#fpv #trackPicker p{font-size:13px;margin:14px 0 0;color:#b9c9cd}
+#fpv #closeTracks{width:38px;height:38px;color:#eff;background:#ffffff12;border-radius:50%;font:24px 'Segoe UI';border:none}
+#fpv #trackPicker .trackItem{box-sizing:border-box;display:flex;align-items:center;width:100%;margin-top:10px;gap:15px;text-align:left;background:#18282e;border:1px solid #ffffff23;color:#f5fbfb;border-radius:14px;padding:10px;cursor:pointer}
+#fpv #trackPicker .trackItem[aria-pressed=true]{border-color:#d4fc66ab;background:#223629}
+#fpv #trackPicker .trackItem:hover,#fpv #trackPicker button:focus-visible{outline:2px solid #d4fc66;outline-offset:2px}
+#fpv .trackPic{display:block;width:31%;border-radius:8px;background-color:#081418;background-image:linear-gradient(#98c4c411 1px,transparent 1px),linear-gradient(90deg,#98c4c411 1px,transparent 1px);background-size:15px 15px}
+#fpv .trackPic svg{display:block;width:100%;stroke-linejoin:round}
+#fpv .trackCopy{display:grid;gap:4px;font:13px 'Segoe UI';color:#baccd1}
+#fpv .trackCopy b{font:700 20px 'Segoe UI';color:white}
+#fpv .trackCopy small{font-size:12px}
+#fpv .trackCopy em{font:600 14px Consolas,monospace;color:var(--lime)}
+#fpv .trackItem i{margin-left:auto;color:var(--lime);font:20px 'Segoe UI';padding-right:7px}
+#fpv #raceBoard .selfScore{font-size:13px;gap:24px}
+#fpv #raceBoard .selfScore strong{font:700 16px Consolas,monospace}
+#fpv #raceBoard #racePB{color:var(--lime)}
+#fpv #raceBoard table{border-collapse:collapse;font:600 12px Consolas,monospace;margin-top:8px;border-top:1px solid #ffffff2b}
+#fpv #raceBoard td,#fpv #raceBoard th{text-align:right;padding:4px 0 1px 9px}
+#fpv #raceBoard th{font:600 11px 'Segoe UI';color:#b9c9cd}
+#fpv #raceBoard td:first-child,#fpv #raceBoard th:first-child{text-align:left;padding-left:0;max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fpv #raceBoard td:first-child{font:600 12px 'Segoe UI'}
+#fpv #raceBoard td i{display:inline-block;margin-right:5px}
+#fpv #raceClock{width:230px}
+#fpv #raceDelta{font-size:15px}
+#fpv #hud.racing:has(#raceBoard table) #batteryOSD{transform:translateY(200px)}
+@media(max-width:970px){#fpv #raceClock{top:68px;left:auto;right:14px;transform:none;width:208px}#fpv #hud.racing #armed,#fpv #raceFlash{top:138px}}
+@media(max-width:670px){#fpv #raceBoard{top:57px;left:8px}#fpv #raceClock{top:auto;bottom:15px}#fpv #raceBoard table{font-size:11px}}
+
 `;document.head.append(cs);
 // World units in PlayCanvas. Body +Y up, -Z forward. Pitch up positive.
 const scale=.15, radius=.018, home=[2.897,-.032,-3.53], heading=137.42;
@@ -116509,8 +116545,23 @@ function travel(h){
   if(ground&&vel.length()<.025){vel.set(0,0,0);return}
  }
 }
+// Sample the body at the fixed 240 Hz physics rate, not at the monitor refresh rate.
+let gogglesDelay=false;
+const poseHistory=Array.from({length:6},()=>({p:new Vec3(),q:new Quat()}));
+let poseIndex=0;
+const delayedPos=new Vec3(),delayedBody=new Quat();
+function recordPose(){
+ poseIndex=(poseIndex+1)%6;
+ const entry=poseHistory[poseIndex];entry.p.copy(pos);entry.q.copy(body);
+}
+function seedCamera(){if(gogglesDelay)for(let i=0;i<6;i++)recordPose()}
 function cameraPose(entity){
- entity.setPosition(pos);view.mul2(body,tilt);
+ if(armed&&gogglesDelay){
+  // 16 ms is 3.84 samples. Interpolate between four and three ticks ago.
+  const a=poseHistory[(poseIndex+2)%6],b=poseHistory[(poseIndex+3)%6];
+  delayedPos.lerp(a.p,b.p,.16);delayedBody.slerp(a.q,b.q,.16);
+  entity.setPosition(delayedPos);view.mul2(delayedBody,tilt);
+ }else{entity.setPosition(pos);view.mul2(body,tilt)}
  // Band-limited camera motion, evaluated on simulation time. Never feed into stick angles.
  const amp=washGain*(wash*1.65+impact*2.35);
  if(amp>.001){
@@ -116689,6 +116740,7 @@ function mountMobile(){
 
 const pref=(key,def)=>{try{return localStorage.getItem('zw3.'+key)??def}catch{return def}};
 const keep=(key,value)=>{try{localStorage.setItem('zw3.'+key,String(value))}catch{}};
+gogglesDelay=pref('goggleDelay','0')==='1';
 let lastPreset=pref('controller',''),osd=pref('osd','1')==='1',props=pref('props','1')==='1',batteryUsed=0,flightTime=0,setupKey='',lastLink='',lastInputs='';
 const icons={
  controller:'M7 6h10c2 0 3 2 4 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5q1-6 4-6ZM6 11h4m-2-2v4m8-3v.1m2 2v.1',
@@ -116738,6 +116790,7 @@ function row(k,title,sub){
  return button(k,ico(k,24)+'<span><b>'+title+'</b><small>'+esc(sub)+'</small></span>'+ico('arrow',18),'panel');
 }
 function menu(){
+ resetLearn=null;
  squad.cancel();
  if(started)stop('Gepauzeerd');else reset();
  if(stage||bind||page==='save')profile=null;
@@ -116767,13 +116820,59 @@ function ready(){
  stage=bind=null;if(!keyboard&&profile){lastPreset=profile.name;keep('controller',lastPreset)}
  page='done';menu();
 }
+let resetLearn=null,resetHeld=false;
+function resetLabel(){
+ const b=profile?.resetInput;
+ return b?'Reset · '+(b.axis!=null?'As '+(b.axis+1):'Knop '+(b.button+1)):'Resetknop koppelen';
+}
+function saveResetInput(input){
+ const target=saved.findIndex(p=>p.name===profile.name&&p.id===profile.id);
+ if(target<0)return;
+ const list=saved.slice();list[target]={...saved[target],resetInput:input};
+ try{localStorage.setItem(storage,JSON.stringify(list))}
+ catch{$('note').textContent='Opslaan geblokkeerd door je browser.';return}
+ saved=list;profile=list[target];resetLearn=null;controllerPage();
+ $('note').textContent=input?'Reset opgeslagen. Laat de knop los vóór je start.':'Koppeling gewist. R blijft beschikbaar.';
+}
+function bindResetUI(){
+ resetLearn=null;
+ if(!$('resetBind'))return;
+ $('resetBind').onclick=()=>{
+  if(resetLearn){controllerPage();return}
+  if(!compatible(profile,pad)){$('note').textContent='Sluit je zender aan.';return}
+  resetLearn={a:[...pad.axes],b:pad.buttons.map(b=>b.pressed),end:performance.now()+12000};
+  $('resetBind').textContent='Annuleren';
+  $('note').textContent='Druk op een vrije knop of zet een vrije schakelaar om.';
+ };
+ if($('resetClear'))$('resetClear').onclick=()=>saveResetInput(null);
+}
+function learnReset(now){
+ if(!pad||page!=='controls'||now>resetLearn.end){resetLearn=null;if($('resetBind'))$('resetBind').textContent=resetLabel();return}
+ const a=resetLearn,arm=profile.aux;
+ const j=pad.buttons.findIndex((b,i)=>b.pressed&&!a.b[i]&&i!==arm?.button);
+ const i=pad.axes.findIndex((v,i)=>Math.abs(v-a.a[i])>.6&&i!==arm?.axis&&!profile.map.some(m=>m.i===i));
+ if(j>=0||i>=0)saveResetInput(j>=0?{button:j}:{axis:i,off:a.a[i],on:pad.axes[i]});
+ else{
+  a.b=pad.buttons.map(b=>b.pressed);
+  if(switchState())$('note').textContent='De armschakelaar is bezet. Kies een andere knop.';
+ }
+}
+function resetPressed(){
+ const b=profile?.resetInput;
+ if(!b||keyboard||!pad)return false;
+ if(b.axis==null)return b.button!==profile.aux?.button&&!!pad.buttons[b.button]?.pressed;
+ return b.axis!==profile.aux?.axis&&!profile.map.some(m=>m.i===b.axis)&&
+  (pad.axes[b.axis]-b.off)/(b.on-b.off)>(resetHeld?.40:.70);
+}
 function controllerPage(){
  const list=padList(),select=list.length>1?'<select id="pads" aria-label="Zender">'+list.map(g=>'<option value="'+g.index+'">'+esc(g.id)+'</option>').join('')+'</select>':'';
  show('controls','Instellingen','Controller',mobile?(keyboard==='touch'?'Schermsticks actief. Laat links los voor nul gas.':profile?'Actieve preset · '+profile.name:'Kies je zender of vlieg met twee duimen.'):keyboard?'W/S voor gas, A/D voor yaw en pijltjes voor pitch en roll.':profile?'Actieve preset · '+profile.name:'Sluit je zender aan via USB Joystick en beweeg een stick. Kies een preset of kalibreer je sticks.',select+
  (mobile?'<div id="radioStatus"></div>':'')+
+ (!keyboard&&profile&&saved.some(p=>p.id===profile.id&&p.name===profile.name)?'<div class="row smallRow">'+button('resetBind',resetLabel())+(profile.resetInput?button('resetClear','Wissen'):'')+'</div>':'')+
  (saved.length?button('presets','Preset kiezen'):'')+button('calib','Sticks kalibreren',!keyboard&&!profile?'primary':'')+
  (mobile?(keyboard==='touch'?button('radio','Zender gebruiken'):button('touch','Schermsticks gebruiken',!pad?'primary':'')):!keyboard?button('demo','Toetsenbord gebruiken','link'):button('radio','Zender gebruiken','link'))+back(),!keyboard&&!!profile);
  if($('pads')){$('pads').value=pad?.index??list[0].index;$('pads').onchange=()=>{keyboard=false;selected=+$('pads').value;pad=list.find(g=>g.index===selected);profile=saved.find(p=>compatible(p,pad))||null;controllerPage()}}
+ bindResetUI();
  if($('presets'))$('presets').onclick=loadPresets;
  $('calib').onclick=()=>{keyboard=false;profile=null;calibrate()};
  if($('touch'))$('touch').onclick=()=>{keyboard='touch';profile=null;ready()};
@@ -116787,13 +116886,17 @@ function dronePage(){
  '<div class="seg">'+button('fish','O4 Pro')+button('rect','O4 Pro · Recht')+'</div>'+
  slider('camTilt','Camerahoek',angle,0,60,'°')+
  slider('rates','Acro rates',rate,200,1100,'°/s')+slider('punch','Punch',Math.round(100*punch),0,100,'%')+slider('wash','Propwash & impact',Math.round(100*washGain),0,100,'%')+
+ button('goggleDelay','Brilvertraging · 16 ms')+
  '<div class="row smallRow">'+button('bladeToggle','Props')+button('osdToggle','OSD')+'</div>'+button('back','Klaar','primary'));
  const update=()=>{
+  const delay=$('goggleDelay');delay.textContent='Brilvertraging · 16 ms · '+(gogglesDelay?'Aan':'Uit');
+  delay.setAttribute('aria-pressed',String(gogglesDelay));delay.classList.toggle('chosen',gogglesDelay);
   $('fish').classList.toggle('chosen',lensO4.active);$('rect').classList.toggle('chosen',!lensO4.active);
   for(const [id,title,on] of [['bladeToggle','Props',props],['osdToggle','OSD',osd]]){
    $(id).textContent=title+'  ·  '+(on?'Aan':'Uit');$(id).classList.toggle('chosen',on);
   }
  };
+ $('goggleDelay').onclick=()=>{gogglesDelay=!gogglesDelay;keep('goggleDelay',+gogglesDelay);update()};
  $('fish').onclick=()=>{setLens(true);update()};$('rect').onclick=()=>{setLens(false);update()};
  $('osdToggle').onclick=()=>{osd=!osd;keep('osd',+osd);update()};
  $('bladeToggle').onclick=()=>{props=!props;keep('props',+props);update()};
@@ -117148,7 +117251,7 @@ function info(msg,detail){
  if(mobile&&msg==='Klaar om te armen')detail=keyboard==='touch'?'Tik op Arm. Links gas en yaw, rechts pitch en roll.':'Gas onderaan en tik op Arm of gebruik je schakelaar.';
  if(mobile&&detail.includes('R terug'))detail='Gas laag en tik op Arm. Reset brengt je terug naar de start.';
  $('hint').hidden=false;$('hint').innerHTML='<b>'+msg+'</b><br>'+detail}
-function restart(){releaseTouch();
+function restart(){releaseTouch();resetHeld=resetPressed();
  reset();squad.spawn();circuit.resetLap();flightTime=batteryUsed=0;swReady=!switchState();armedEdge=!swReady;
  $('armed').hidden=!osd;$('armed').textContent='DISARMED';$('armed').className='';
  info('Klaar om te armen', (profile?.aux?'Schakelaar of spatie':'Spatie')+' om te armen · R herstart · L lens · F volledig scherm · Esc menu');
@@ -117165,11 +117268,12 @@ function arm(){
  if(!keyboard&&!pad){info('Geen verbinding','Verbind de controller opnieuw');return}
  if(controls()[0]>.06){info('Gas te hoog','Zet je gas onderaan en arm opnieuw');return}
  if(!swReady){info('Schakelaar staat aan','Eerst uitzetten, daarna opnieuw armen');return}
- reason='';armed=true;$('armed').hidden=true;$('armed').textContent='ARMED';$('armed').className='live';$('hint').hidden=true;
+ reason='';seedCamera();armed=true;$('armed').hidden=true;$('armed').textContent='ARMED';$('armed').className='live';$('hint').hidden=true;
 }
 $('menu').onclick=menu;
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.code==='F5'||e.code==='F11')return;
+ if($('trackPicker')?.open)return;
  if(e.code==='Escape'){e.stopImmediatePropagation();menu();return}
  if(mode!=='flight'){e.stopImmediatePropagation();if(page==='menu'&&e.code==='Enter'&&!e.repeat&&!e.target.closest?.('button'))launch();return}
  if(e.code==='KeyL'||e.code==='KeyO'){e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)$(e.code==='KeyL'?'lens':'osd').click();return}
@@ -117194,6 +117298,7 @@ function poll(dt){
   if(prev?.id!==pad?.id||!lastHUD){$('device').textContent=pad?pad.id.split(' (')[0]+' · '+pad.axes.length+' assen':'Wachten op controller';$('link').classList.toggle('connected',!!pad)}
   if(pad&&stage)sample(now);
   if(pad&&bind)learnSwitch(now);
+  if(resetLearn)learnReset(now);
   if(now-lastHUD>55){
    if(page==='menu'){
     const sig=pads.map(g=>g.index+g.id).join();
@@ -117211,6 +117316,11 @@ function poll(dt){
   }
   return;
  }
+ const pressed=resetPressed();
+ if(pressed&&!resetHeld&&prev&&document.hasFocus()){
+  restart();return;
+ }
+ resetHeld=pressed;
  const sw=switchState();
  if(!sw&&pad)swReady=true;
  if(!prev&&pad&&sw){swReady=false;armedEdge=true}
@@ -117222,7 +117332,7 @@ function poll(dt){
  if(armed&&dt>.5)stop('Vlucht onderbroken');
  if(armed){
   acc+=Math.min(.12,dt);
-  while(acc>=1/240&&armed){tick(1/240,u);acc-=1/240;circuit.step(now-acc*1000)}
+  while(acc>=1/240&&armed){tick(1/240,u);if(gogglesDelay)recordPose();acc-=1/240;circuit.step(now-acc*1000)}
  }
  syncTouch();instruments(dt);
  if(now-lastHUD>80){hudUpdate(u);lastHUD=now}
@@ -117237,7 +117347,8 @@ function poll(dt){
     isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS="undefined"!=typeof navigator&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},el=e=>!e||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(e),eh=()=>Math.random().toString(36).slice(2),eu={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},ef=new class extends n{noop(){}blobToArrayBuffer(e,t){let n=new FileReader;return n.onload=function(e){e.target&&t(e.target.result)},n.readAsArrayBuffer(e),n}binaryStringToArrayBuffer(e){let t=new Uint8Array(e.length);for(let n=0;n<e.length;n++)t[n]=255&e.charCodeAt(n);return t.buffer}isSecure(){return"https:"===location.protocol}constructor(...e){super(...e),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=eu,this.browser=ed.getBrowser(),this.browserVersion=ed.getVersion(),this.pack=s,this.unpack=i,this.supports=function(){let e,t={browser:ed.isBrowserSupported(),webRTC:ed.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!t.webRTC)return t;try{let n;e=new RTCPeerConnection(eu),t.audioVideo=!0;try{n=e.createDataChannel("_PEERJSTEST",{ordered:!0}),t.data=!0,t.reliable=!!n.ordered;try{n.binaryType="blob",t.binaryBlob=!ed.isIOS}catch(e){}}catch(e){}finally{n&&n.close()}}catch(e){}finally{e&&e.close()}return t}(),this.validateId=el,this.randomToken=eh}};"use strict";var em=new class{get logLevel(){return this._logLevel}set logLevel(e){this._logLevel=e}log(...e){this._logLevel>=3&&this._print(3,...e)}warn(...e){this._logLevel>=2&&this._print(2,...e)}error(...e){this._logLevel>=1&&this._print(1,...e)}setLogFunction(e){this._print=e}_print(e,...t){let n=["PeerJS: ",...t];for(let e in n)n[e]instanceof Error&&(n[e]="("+n[e].name+") "+n[e].message);e>=3?console.log(...n):e>=2?console.warn("WARNING",...n):e>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},e_={},eg=Object.prototype.hasOwnProperty,ey="~";function eC(){}function ev(e,t,n){this.fn=e,this.context=t,this.once=n||!1}function eb(e,t,n,r,i){if("function"!=typeof n)throw TypeError("The listener must be a function");var s=new ev(n,r||e,i),o=ey?ey+t:t;return e._events[o]?e._events[o].fn?e._events[o]=[e._events[o],s]:e._events[o].push(s):(e._events[o]=s,e._eventsCount++),e}function eT(e,t){0==--e._eventsCount?e._events=new eC:delete e._events[t]}function eS(){this._events=new eC,this._eventsCount=0}Object.create&&(eC.prototype=Object.create(null),new eC().__proto__||(ey=!1)),eS.prototype.eventNames=function(){var e,t,n=[];if(0===this._eventsCount)return n;for(t in e=this._events)eg.call(e,t)&&n.push(ey?t.slice(1):t);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(e)):n},eS.prototype.listeners=function(e){var t=ey?ey+e:e,n=this._events[t];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,s=Array(i);r<i;r++)s[r]=n[r].fn;return s},eS.prototype.listenerCount=function(e){var t=ey?ey+e:e,n=this._events[t];return n?n.fn?1:n.length:0},eS.prototype.emit=function(e,t,n,r,i,s){var o=ey?ey+e:e;if(!this._events[o])return!1;var a,c,p=this._events[o],d=arguments.length;if(p.fn){switch(p.once&&this.removeListener(e,p.fn,void 0,!0),d){case 1:return p.fn.call(p.context),!0;case 2:return p.fn.call(p.context,t),!0;case 3:return p.fn.call(p.context,t,n),!0;case 4:return p.fn.call(p.context,t,n,r),!0;case 5:return p.fn.call(p.context,t,n,r,i),!0;case 6:return p.fn.call(p.context,t,n,r,i,s),!0}for(c=1,a=Array(d-1);c<d;c++)a[c-1]=arguments[c];p.fn.apply(p.context,a)}else{var l,h=p.length;for(c=0;c<h;c++)switch(p[c].once&&this.removeListener(e,p[c].fn,void 0,!0),d){case 1:p[c].fn.call(p[c].context);break;case 2:p[c].fn.call(p[c].context,t);break;case 3:p[c].fn.call(p[c].context,t,n);break;case 4:p[c].fn.call(p[c].context,t,n,r);break;default:if(!a)for(l=1,a=Array(d-1);l<d;l++)a[l-1]=arguments[l];p[c].fn.apply(p[c].context,a)}}return!0},eS.prototype.on=function(e,t,n){return eb(this,e,t,n,!1)},eS.prototype.once=function(e,t,n){return eb(this,e,t,n,!0)},eS.prototype.removeListener=function(e,t,n,r){var i=ey?ey+e:e;if(!this._events[i])return this;if(!t)return eT(this,i),this;var s=this._events[i];if(s.fn)s.fn!==t||r&&!s.once||n&&s.context!==n||eT(this,i);else{for(var o=0,a=[],c=s.length;o<c;o++)(s[o].fn!==t||r&&!s[o].once||n&&s[o].context!==n)&&a.push(s[o]);a.length?this._events[i]=1===a.length?a[0]:a:eT(this,i)}return this},eS.prototype.removeAllListeners=function(e){var t;return e?(t=ey?ey+e:e,this._events[t]&&eT(this,t)):(this._events=new eC,this._eventsCount=0),this},eS.prototype.off=eS.prototype.removeListener,eS.prototype.addListener=eS.prototype.on,eS.prefixed=ey,eS.EventEmitter=eS,e_=eS;var ek=function(e){return e.Data="data",e.Media="media",e}({}),eR=function(e){return e.BrowserIncompatible="browser-incompatible",e.Disconnected="disconnected",e.InvalidID="invalid-id",e.InvalidKey="invalid-key",e.Network="network",e.PeerUnavailable="peer-unavailable",e.SslUnavailable="ssl-unavailable",e.ServerError="server-error",e.SocketError="socket-error",e.SocketClosed="socket-closed",e.UnavailableID="unavailable-id",e.WebRTC="webrtc",e}({}),eP=function(e){return e.NegotiationFailed="negotiation-failed",e.ConnectionClosed="connection-closed",e}({}),ew=function(e){return e.NotOpenYet="not-open-yet",e.MessageToBig="message-too-big",e}({}),eE=function(e){return e.Binary="binary",e.BinaryUTF8="binary-utf8",e.JSON="json",e.None="raw",e}({}),ex=function(e){return e.Message="message",e.Disconnected="disconnected",e.Error="error",e.Close="close",e}({}),eD=function(e){return e.Heartbeat="HEARTBEAT",e.Candidate="CANDIDATE",e.Offer="OFFER",e.Answer="ANSWER",e.Open="OPEN",e.Error="ERROR",e.IdTaken="ID-TAKEN",e.InvalidKey="INVALID-KEY",e.Leave="LEAVE",e.Expire="EXPIRE",e}({});let eI="1.5.5";class eM extends e_.EventEmitter{start(e,t){this._id=e;let n=`${this._baseUrl}&id=${e}&token=${t}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(n+"&version="+eI),this._disconnected=!1,this._socket.onmessage=e=>{let t;try{t=JSON.parse(e.data),em.log("Server message received:",t)}catch(t){em.log("Invalid server message",e.data);return}this.emit(ex.Message,t)},this._socket.onclose=e=>{this._disconnected||(em.log("Socket closed.",e),this._cleanup(),this._disconnected=!0,this.emit(ex.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),em.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen())return void em.log("Cannot send heartbeat, because socket closed");let e=JSON.stringify({type:eD.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&1===this._socket.readyState}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let t of(this._messagesQueue=[],e))this.send(t)}send(e){if(this._disconnected)return;if(!this._id)return void this._messagesQueue.push(e);if(!e.type)return void this.emit(ex.Error,"Invalid message");if(!this._wsOpen())return;let t=JSON.stringify(e);this._socket.send(t)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,t,n,r,i,s=5e3){super(),this.pingInterval=s,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+t+":"+n+r+"peerjs?key="+i}}class eO{startConnection(e){let t=this._startPeerConnection();if(this.connection.peerConnection=t,this.connection.type===ek.Media&&e._stream&&this._addTracksToConnection(e._stream,t),e.originator){let n=this.connection,r={ordered:!!e.reliable},i=t.createDataChannel(n.label,r);n._initializeDataChannel(i),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){em.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let t=this.connection.peer,n=this.connection.connectionId,r=this.connection.type,i=this.connection.provider;em.log("Listening for ICE candidates."),e.onicecandidate=e=>{e.candidate&&e.candidate.candidate&&(em.log(`Received ICE candidates for ${t}:`,e.candidate),i.socket.send({type:eD.Candidate,payload:{candidate:e.candidate,type:r,connectionId:n},dst:t}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":em.log("iceConnectionState is failed, closing connections to "+t),this.connection.emitError(eP.NegotiationFailed,"Negotiation of connection to "+t+" failed."),this.connection.close();break;case"closed":em.log("iceConnectionState is closed, closing connections to "+t),this.connection.emitError(eP.ConnectionClosed,"Connection to "+t+" closed."),this.connection.close();break;case"disconnected":em.log("iceConnectionState changed to disconnected on the connection with "+t);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},em.log("Listening for data channel"),e.ondatachannel=e=>{em.log("Received data channel");let r=e.channel;i.getConnection(t,n)._initializeDataChannel(r)},em.log("Listening for remote stream"),e.ontrack=e=>{em.log("Received remote stream");let r=e.streams[0],s=i.getConnection(t,n);s.type===ek.Media&&this._addStreamToMediaConnection(r,s)}}cleanup(){em.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let t="closed"!==e.signalingState,n=!1,r=this.connection.dataChannel;r&&(n=!!r.readyState&&"closed"!==r.readyState),(t||n)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createOffer(this.connection.options.constraints);em.log("Created offer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`);let r={sdp:n,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===ek.Data){let e=this.connection;r={...r,label:e.label,reliable:e.reliable,serialization:e.serialization}}t.socket.send({type:eD.Offer,payload:r,dst:this.connection.peer})}catch(e){"OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"!=e&&(t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e))}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to createOffer, ",e)}}async _makeAnswer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createAnswer();em.log("Created answer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`),t.socket.send({type:eD.Answer,payload:{sdp:n,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e)}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to create answer, ",e)}}async handleSDP(e,t){t=new RTCSessionDescription(t);let n=this.connection.peerConnection,r=this.connection.provider;em.log("Setting remote description",t);try{await n.setRemoteDescription(t),em.log(`Set remoteDescription:${e} for:${this.connection.peer}`),"OFFER"===e&&await this._makeAnswer()}catch(e){r.emitError(eR.WebRTC,e),em.log("Failed to setRemoteDescription, ",e)}}async handleCandidate(e){em.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),em.log(`Added ICE candidate for:${this.connection.peer}`)}catch(e){this.connection.provider.emitError(eR.WebRTC,e),em.log("Failed to handleCandidate, ",e)}}_addTracksToConnection(e,t){if(em.log(`add tracks from stream ${e.id} to peer connection`),!t.addTrack)return em.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(n=>{t.addTrack(n,e)})}_addStreamToMediaConnection(e,t){em.log(`add stream ${e.id} to media connection ${t.connectionId}`),t.addStream(e)}constructor(e){this.connection=e}}class eL extends e_.EventEmitter{emitError(e,t){em.error("Error:",t),this.emit("error",new eA(`${e}`,t))}}class eA extends Error{constructor(e,t){"string"==typeof t?super(t):(super(),Object.assign(this,t)),this.type=e}}class ej extends eL{get open(){return this._open}constructor(e,t,n){super(),this.peer=e,this.provider=t,this.options=n,this._open=!1,this.metadata=n.metadata}}class eB extends ej{get type(){return ek.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){em.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let t=e.type,n=e.payload;switch(e.type){case eD.Answer:this._negotiator.handleSDP(t,n.sdp),this._open=!0;break;case eD.Candidate:this._negotiator.handleCandidate(n.candidate);break;default:em.warn(`Unrecognized message type:${t} from peer:${this.peer}`)}}answer(e,t={}){if(this._localStream)return void em.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");for(let n of(this._localStream=e,t&&t.sdpTransform&&(this.options.sdpTransform=t.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(n);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,t,n){super(e,t,n),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||eB.ID_PREFIX+ef.randomToken(),this._negotiator=new eO(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}eB.ID_PREFIX="mc_";class eU{_buildRequest(e){let t=this._options.secure?"https":"http",{host:n,port:r,path:i,key:s}=this._options,o=new URL(`${t}://${n}:${r}${i}${s}/${e}`);return o.searchParams.set("ts",`${Date.now()}${Math.random()}`),o.searchParams.set("version",eI),fetch(o.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(200!==e.status)throw Error(`Error. Status:${e.status}`);return e.text()}catch(t){em.error("Error retrieving ID",t);let e="";throw"/"===this._options.path&&this._options.host!==ef.CLOUD_HOST&&(e=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+e)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(200!==e.status){if(401===e.status){let e="";throw e=this._options.host===ef.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+e)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw em.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class eF extends ej{get type(){return ek.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=e=>{em.log(`DC#${this.connectionId} dc onmessage:`,e.data)},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,t=!1){return this.open?this._send(e,t):void this.emitError(ew.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.")}async handleMessage(e){let t=e.payload;switch(e.type){case eD.Answer:await this._negotiator.handleSDP(e.type,t.sdp);break;case eD.Candidate:await this._negotiator.handleCandidate(t.candidate);break;default:em.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,t,n){super(e,t,n),this.connectionId=this.options.connectionId||eF.ID_PREFIX+eh(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new eO(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}eF.ID_PREFIX="dc_",eF.MAX_BUFFERED_AMOUNT=8388608;class eN extends eF{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",e=>this._handleDataMessage(e))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>eF.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(e){return em.error(`DC#:${this.connectionId} Error when sending:`,e),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||0===this._buffer.length)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class ez extends eN{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let t=i(e),n=t.__peerData;if(n)return"close"===n.type?void this.close():void this._handleChunk(t);this.emit("data",t)}_handleChunk(e){let t=e.__peerData,n=this._chunkedData[t]||{data:[],count:0,total:e.total};if(n.data[e.n]=new Uint8Array(e.data),n.count++,this._chunkedData[t]=n,n.total===n.count){delete this._chunkedData[t];let e=function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e)n.set(t,r),r+=t.byteLength;return n}(n.data);this._handleDataMessage({data:e})}}_send(e,t){let n=s(e);return n instanceof Promise?this._send_blob(n):!t&&n.byteLength>this.chunker.chunkedMTU?void this._sendChunks(n):void this._bufferedSend(n)}async _send_blob(e){let t=await e;if(t.byteLength>this.chunker.chunkedMTU)return void this._sendChunks(t);this._bufferedSend(t)}_sendChunks(e){let t=this.chunker.chunk(e);for(let e of(em.log(`DC#${this.connectionId} Try to send ${t.length} chunks...`),t))this.send(e,!0)}constructor(e,t,r){super(e,t,r),this.chunker=new n,this.serialization=eE.Binary,this._chunkedData={}}}class e$ extends eN{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,t){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=eE.None}}class eV extends eN{_handleDataMessage({data:e}){let t=this.parse(this.decoder.decode(e)),n=t.__peerData;if(n&&"close"===n.type)return void this.close();this.emit("data",t)}_send(e,t){let n=this.encoder.encode(this.stringify(e));if(n.byteLength>=ef.chunkedMTU)return void this.emitError(ew.MessageToBig,"Message too big for JSON channel");this._bufferedSend(n)}constructor(...e){super(...e),this.serialization=eE.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class eG extends eL{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[t,n]of this._connections)e[t]=n;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new eM(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(ex.Message,e=>{this._handleMessage(e)}),e.on(ex.Error,e=>{this._abort(eR.SocketError,e)}),e.on(ex.Disconnected,()=>{this.disconnected||(this.emitError(eR.Network,"Lost connection to server."),this.disconnect())}),e.on(ex.Close,()=>{this.disconnected||this._abort(eR.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let t=e.type,n=e.payload,r=e.src;switch(t){case eD.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case eD.Error:this._abort(eR.ServerError,n.msg);break;case eD.IdTaken:this._abort(eR.UnavailableID,`ID "${this.id}" is taken`);break;case eD.InvalidKey:this._abort(eR.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case eD.Leave:em.log(`Received leave message from ${r}`),this._cleanupPeer(r),this._connections.delete(r);break;case eD.Expire:this.emitError(eR.PeerUnavailable,`Could not connect to peer ${r}`);break;case eD.Offer:{let e=n.connectionId,t=this.getConnection(r,e);if(t&&(t.close(),em.warn(`Offer received for existing Connection ID:${e}`)),n.type===ek.Media){let i=new eB(r,this,{connectionId:e,_payload:n,metadata:n.metadata});t=i,this._addConnection(r,t),this.emit("call",i)}else{if(n.type!==ek.Data)return void em.warn(`Received malformed connection type:${n.type}`);let i=new this._serializers[n.serialization](r,this,{connectionId:e,_payload:n,metadata:n.metadata,label:n.label,serialization:n.serialization,reliable:n.reliable});t=i,this._addConnection(r,t),this.emit("connection",i)}for(let n of this._getMessages(e))t.handleMessage(n);break}default:{if(!n)return void em.warn(`You received a malformed message from ${r} of type ${t}`);let i=n.connectionId,s=this.getConnection(r,i);s&&s.peerConnection?s.handleMessage(e):i?this._storeMessage(i,e):em.warn("You received an unrecognized message:",e)}}}_storeMessage(e,t){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(t)}_getMessages(e){let t=this._lostMessages.get(e);return t?(this._lostMessages.delete(e),t):[]}connect(e,t={}){if(t={serialization:"default",...t},this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let n=new this._serializers[t.serialization](e,this,t);return this._addConnection(e,n),n}call(e,t,n={}){if(this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!t)return void em.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");let r=new eB(e,this,{...n,_stream:t});return this._addConnection(e,r),r}_addConnection(e,t){em.log(`add connection ${t.type}:${t.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(t)}_removeConnection(e){let t=this._connections.get(e.peer);if(t){let n=t.indexOf(e);-1!==n&&t.splice(n,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,t){let n=this._connections.get(e);if(!n)return null;for(let e of n)if(e.connectionId===t)return e;return null}_delayedAbort(e,t){setTimeout(()=>{this._abort(e,t)},0)}_abort(e,t){em.error("Aborting!"),this.emitError(e,t),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(em.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let t=this._connections.get(e);if(t)for(let e of t)e.close()}disconnect(){if(this.disconnected)return;let e=this.id;em.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)em.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");else if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);else em.error("In a hurry? We're still trying to make the initial connection!")}listAllPeers(e=e=>{}){this._api.listAllPeers().then(t=>e(t)).catch(e=>this._abort(eR.ServerError,e))}constructor(e,t){let n;if(super(),this._serializers={raw:e$,json:eV,binary:ez,"binary-utf8":ez,default:ez},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?t=e:e&&(n=e.toString()),t={debug:0,host:ef.CLOUD_HOST,port:ef.CLOUD_PORT,path:"/",key:eG.DEFAULT_KEY,token:ef.randomToken(),config:ef.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...t},this._options=t,this._serializers={...this._serializers,...this.options.serializers},"/"===this._options.host&&(this._options.host=window.location.hostname),this._options.path&&("/"!==this._options.path[0]&&(this._options.path="/"+this._options.path),"/"!==this._options.path[this._options.path.length-1]&&(this._options.path+="/")),void 0===this._options.secure&&this._options.host!==ef.CLOUD_HOST?this._options.secure=ef.isSecure():this._options.host==ef.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&em.setLogFunction(this._options.logFunction),em.logLevel=this._options.debug||0,this._api=new eU(t),this._socket=this._createServerConnection(),!ef.supports.audioVideo&&!ef.supports.data)return void this._delayedAbort(eR.BrowserIncompatible,"The current browser does not support WebRTC");if(n&&!ef.validateId(n))return void this._delayedAbort(eR.InvalidID,`ID "${n}" is invalid`);n?this._initialize(n):this._api.retrieveId().then(e=>this._initialize(e)).catch(e=>this._abort(eR.ServerError,e))}}eG.DEFAULT_KEY="peerjs",window.peerjs={Peer:eG,util:ef},window.Peer=eG})();
 
 // Boslus. Control points use PlayCanvas X/Z and metres above local ground.
-function makeCourse(){
+function makeCourse(id='boslus'){
+ if(id==='zigzag')return makeZigzag();
  const nodes=[
   [2.22,-2.80,1.91],[1.94,-1.98,1.85],[1.89,-.88,2.1],
   [1.23,.29,2.36],[1.18,1.46,2],[2.04,2.10,1.82],
@@ -117267,12 +117378,51 @@ function gatePass(g,a,b){
  const e=(b.x-g.x)*g.nx+(b.z-g.z)*g.nz;
  if(s>=0||e<0)return -1;
  const f=s/(s-e),x=a.x+(b.x-a.x)*f-g.x,z=a.z+(b.z-a.z)*f-g.z;
- return Math.abs(x*g.nz-z*g.nx)<=g.r&&Math.abs(a.y+(b.y-a.y)*f-g.y)<=g.r?f:-1;
+ return Math.abs(x*g.nz-z*g.nx)<=g.r&&Math.abs(a.y+(b.y-a.y)*f-g.y)<=(g.rh||g.r)?f:-1;
+}
+// Zigzag uses parallel gate planes on the T23–T27–T29–T32 row.
+// Entries without a height shape the racing line only, not the gate count.
+function makeZigzag(){
+ const pass=[
+  [3.51,.60,1.66,1,1.12], [3.70,.96],[3.58,1.23],[3.33,1.34],
+  [2.945,1.274,1.67,-1,1.00],[2.65,1.05],[2.46,1.12],[2.29,1.45],
+  [2.23,1.995,1.72,1,1.16],[2.28,2.50],[2.11,2.91,1.85],[1.68,3.00],
+  [1.32,2.86],[1.20,2.45,1.85],[1.43,2.15],[1.82,2.02],
+  [2.23,1.995,1.72,1,1.16],[2.70,1.91],[2.955,1.72],
+  [2.945,1.274,1.67,-1,1.00],[2.93,1.01],[3.07,.75],
+  [3.51,.60,1.66,1,1.12],[3.96,.565],[4.32,.36,1.84],[4.45,-.04]
+ ];
+ const pts=[
+  [2.26,-2.85,1.85,0,1.3],[1.99,-2.48],[2.01,-2.02,1.65],
+  [2.38,-1.95],[2.699,-2.005,1.48],[3.1,-2.075],[3.44,-1.89],
+  [3.70,-1.27,1.76],[3.79,-.72],[3.55,-.14,1.81],[3.42,.19],
+  ...pass,[4.38,-.55,1.94],[4.02,-.86],[3.64,-.77,1.86],[3.4,-.17],[3.41,.2],
+  ...pass,[4.44,-.89,1.9],[4.37,-1.94,1.93],[4.17,-2.74],
+  [3.66,-3.275,2.02],[3.05,-3.49],[2.60,-3.21]
+ ];
+ const ids=[],controls=pts.map(([x,z,h],i)=>{
+  if(h)ids.push(i);
+  return {x,z,y:terrain(x,z)+scale*(h||1.74)};
+ });
+ const at=i=>controls[(i+pts.length)%pts.length];
+ const gates=ids.map(i=>{
+  const [x,z,h,sign,radius]=pts[i],a=at(i-1),b=at(i+1);
+  const dx=sign?sign*.74:b.x-a.x,dz=sign?sign*.673:b.z-a.z,n=Math.hypot(dx,dz);
+  if(x===2.699)return {...at(i),nx:.98,nz:-.198,r:.0465,rh:.091,swing:true};
+  return {...at(i),nx:dx/n,nz:dz/n,r:scale*(radius||1.16)};
+ });
+ function point(i,t){
+  const u=ids[i]+t*((ids[i+1]??pts.length)-ids[i]),j=Math.floor(u),s=u-j;
+  const a=at(j-1),b=at(j),c=at(j+1),d=at(j+2);
+  const curve=k=>b[k]+.5*s*((c[k]-a[k])+s*((2*a[k]-5*b[k]+4*c[k]-d[k])+s*(3*(b[k]-c[k])+d[k]-a[k])));
+  return {x:curve('x'),y:curve('y'),z:curve('z')};
+ }
+ return {gates,point};
 }
 const circuit=(()=>{
 // Bake guide segments once. Draw just the upcoming sectors after the transparent park.
 function buildCourse(app,gates,point){
- const parent=new Entity('Boslus',app);app.root.addChild(parent);
+ const parent=new Entity(track.title,app);app.root.addChild(parent);
  // One hollow mesh per visible gate. Filter both boundaries of each stroke over
  // the projected pixel footprint, including thin lines and the direction chevron.
  function gate(on){
@@ -117397,7 +117547,7 @@ function buildCourse(app,gates,point){
   if(g){
    e.setLocalPosition(g.x,g.y,g.z);
    e.setLocalEulerAngles(0,Math.atan2(g.nx,g.nz)*180/Math.PI,0);
-   const ratio=g.r/(scale*1.35);e.setLocalScale(ratio,ratio,ratio);
+   const ratio=g.r/(scale*1.35);e.setLocalScale(ratio,(g.rh||g.r)/(scale*1.35),ratio);
   }
   return e;
  }
@@ -117512,12 +117662,14 @@ function buildCourse(app,gates,point){
  const segments=gates.map((a,i)=>{
   const vertices=[],dirs=[],uv=[],indices=[];
   const b=gates[(i+1)%gates.length];
-  const num=Math.max(6,Math.round(Math.hypot(a.x-b.x,a.z-b.z)/.115));
+  let len=0,p0=a;
+  for(let k=1;k<=32;k++){const p=point(i,k/32);len+=Math.hypot(p.x-p0.x,p.z-p0.z);p0=p}
+  const num=Math.max(6,Math.round(len/.115));
   for(let j=0;j<num;j++){
    const t=(j+.5)/num,p=point(i,t),q=point(i,t+.015);
    const l=Math.hypot(q.x-p.x,q.z-p.z),dx=(q.x-p.x)/l,dz=(q.z-p.z)/l;
    const arrow=+(j===Math.floor(num/2)),v=j*4;
-   for(let k=0;k<4;k++){vertices.push(p.x,p.y-.134,p.z);dirs.push(dx,arrow,dz)}
+   for(let k=0;k<4;k++){vertices.push(p.x,p.y-((a.swing||b.swing) ? .075 : .134),p.z);dirs.push(dx,arrow,dz)}
    uv.push(-1,-1,1,-1,1,1,-1,1);
    indices.push(v,v+1,v+2,v,v+2,v+3);
   }
@@ -117537,22 +117689,74 @@ function buildCourse(app,gates,point){
  return {root:parent,setAA,select(i){
   for(let j=0;j<gates.length;j++){
    const offset=(j-i+gates.length)%gates.length;
-   preview[j].enabled=offset>0&&offset<=3;
-   segments[j].enabled=offset===gates.length-1||offset<3;
+   preview[j].enabled=offset>0&&offset<=(track.id==='zigzag'?2:3);
+   segments[j].enabled=(offset===gates.length-1&&lapStart!==null)||offset<(track.id==='zigzag'?2:3);
   }
   const g=gates[i],ratio=g.r/(scale*1.35);
   target.setLocalPosition(g.x,g.y,g.z);
   target.setLocalEulerAngles(0,Math.atan2(g.nx,g.nz)*180/Math.PI,0);
-  target.setLocalScale(ratio,ratio,ratio);app.renderNextFrame=true;
+  target.setLocalScale(ratio,(g.rh||g.r)/(scale*1.35),ratio);app.renderNextFrame=true;
  }};
 }
 
  let filterAA=pref('courseAA','1')!=='0';
- const {gates,point}=makeCourse(),count=gates.length;
- const pbKey='boslus.v1.times';
- let records=[];
+const tracks=[
+  {id:'boslus',title:'Boslus',desc:'Lange bochten · open veld',tint:'#6ee4ff'},
+  {id:'zigzag',title:'Zigzag',desc:'Krappe slalom · dubbele lus',tint:'#d4fc66'}
+ ];
+ function routePreview(track){
+  const {gates,point}=makeCourse(track.id),samples=[];
+  let length=0,prev=gates[0];
+  for(let i=0;i<gates.length;i++)for(let j=1;j<=48;j++){
+   const p=point(i,j/48);
+   length+=Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z)/scale;
+   samples.push(p);prev=p;
+  }
+  const minX=Math.min(...samples.map(p=>p.x)),maxX=Math.max(...samples.map(p=>p.x)),
+        minZ=Math.min(...samples.map(p=>p.z)),maxZ=Math.max(...samples.map(p=>p.z));
+  const size=89/Math.max(maxX-minX,maxZ-minZ);
+  const x=p=>+(60+size*(p.x-(minX+maxX)/2)).toFixed(1),y=p=>+(53+size*(p.z-(minZ+maxZ)/2)).toFixed(1);
+  const path=samples.filter((_,i)=>i%3===0).map(p=>x(p)+','+y(p)).join(' ');
+  track.length=Math.round(length);track.count=gates.length;
+  return '<svg viewBox="0 0 120 106" aria-hidden="true"><polygon points="'+path+'" stroke="#080f13" stroke-width="6" fill="none"/><polygon points="'+path+'" stroke="'+track.tint+'" stroke-width="2.6" fill="none"/><circle cx="'+x(gates[0])+'" cy="'+y(gates[0])+'" r="4.3" fill="white" stroke="#12242c" stroke-width="2"/></svg>';
+ }
+ function trackInfo(id){return tracks.find(t=>t.id===id)}
+ const trackKey=t=>t.id+'.v1.times';
  const validTime=n=>Number.isSafeInteger(n)&&n>=4000&&n<=86400000;
- try{records=JSON.parse(pref(pbKey,'[]')).filter(validTime).sort((a,b)=>a-b).slice(0,5)}catch{}
+ for(const t of tracks){
+  t.records=[];t.session=0;t.mesh=null;
+  try{t.records=JSON.parse(pref(trackKey(t),'[]')).filter(validTime).sort((a,b)=>a-b).slice(0,5)}catch{}
+ }
+ let track=trackInfo(pref('track','boslus'))||tracks[0];
+ let {gates,point}=makeCourse(track.id),count=gates.length;
+ let records=track.records,pbKey=trackKey(track);
+ function switchTrack(to){
+  if(to===track)return;
+  if(world)world.root.enabled=false;
+  track=to;world=track.mesh;
+  ({gates,point}=makeCourse(to.id));count=gates.length;records=to.records;pbKey=trackKey(to);
+  if(world)world.setAA(filterAA);
+ }
+ const picker=document.createElement('dialog');
+ picker.id='trackPicker';picker.setAttribute('aria-labelledby','trackTitle');root.appendChild(picker);
+ picker.addEventListener('keydown',e=>{if(e.code==='Escape')e.stopPropagation()},true);
+ function chooseTrack(){
+  if(!active||currentTeam&&!currentTeam.host)return;
+  picker.innerHTML='<header><div><small>ZWEVEZELE  /  RACE</small><h2 id="trackTitle">Parcours kiezen</h2></div><button id="closeTracks" aria-label="Sluiten">×</button></header>'+
+   tracks.map(t=>{
+    if(!t.preview)t.preview=routePreview(t);
+    return '<button class="trackItem" data-track="'+t.id+'" aria-pressed="'+(t===track)+'">'+
+     '<span class="trackPic">'+t.preview+'</span><span class="trackCopy"><b>'+t.title+'</b><small>'+t.desc+'</small><span>'+t.length+' m &nbsp;·&nbsp; '+t.count+' poorten</span><em>PB &nbsp;'+fmt(t.records[0])+'</em></span><i>'+(track===t?'✓':'›')+'</i></button>'
+   }).join('')+(currentTeam?'<p>Een ander parcours start de race opnieuw voor iedereen.</p>':'');
+  $('closeTracks').onclick=()=>picker.close();
+  picker.querySelectorAll('[data-track]').forEach(el=>el.onclick=()=>{
+   const to=trackInfo(el.dataset.track);picker.close();
+   if(to!==track&&active&&(!currentTeam||currentTeam.host)){
+    keep('track',to.id);switchTrack(to);change(true,epoch+1,true);
+   }
+  });
+  picker.showModal();picker.querySelector('[aria-pressed=true]').focus();
+ }
  const fmt=ms=>ms?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(Math.trunc(ms)%1000).padStart(3,'0'):'–:––.–––';
  let active=false,epoch=0,lapStart=null,next=0,completed=0,best=0,last=0;
  let currentTeam=null,world=null,comparison='',messageUntil=0,prevTime=null,lastDraw=0;
@@ -117569,9 +117773,9 @@ function buildCourse(app,gates,point){
  }
  const prev=new Vec3(),arrowVec=new Vec3(),inverse=new Quat();
  const hud=$('hud');
- hud.insertAdjacentHTML('beforeend','<section id="raceClock" hidden><div class="raceSplit"><span id="raceLap"></span><span id="raceTarget"></span></div><div class="raceSplit"><strong id="raceNow"></strong><div class="raceStats"><span id="racePB"></span><span id="raceDelta" title="Verschil met de vorige ronde bij de laatste poort" hidden></span></div></div><div id="raceStrip"><i></i></div></section><aside id="raceBoard" hidden></aside><div id="raceFlash" hidden></div><div id="gateGuide" hidden><i>↑</i><b></b></div>');
- const ui={};for(const id of ['raceClock','raceLap','raceTarget','raceNow','racePB','raceDelta','raceStrip','raceBoard','raceFlash','gateGuide'])ui[id]=$(id);
- const routeButtons='<div class="raceModes" role="group" aria-label="Vliegmodus">'+button('freeFlight','<svg viewBox="0 0 24 24"><path d="M12 12C8 5 2 6 2 12s6 7 10 0 10-6 10 0-6 7-10 0Z"/></svg>Free flight')+button('raceMode','<svg viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0M5 9q4-2 8 0t7 0M10 3v10m5-8v10"/></svg>Race')+'</div><div id="raceOptions"><div id="raceInfo"></div><button id="courseAA" type="button" aria-label="Anti-aliasing voor poorten, pijlen en stippellijn"><span>Anti-aliasing</span><i></i></button></div>';
+ hud.insertAdjacentHTML('beforeend','<section id="raceClock" hidden><div class="raceSplit"><span id="raceLap"></span><span id="raceTarget"></span></div><div class="raceSplit"><strong id="raceNow"></strong><div class="raceStats"><span id="raceDelta" title="Verschil met de vorige ronde bij de laatste poort" hidden></span></div></div><div id="raceStrip"><i></i></div></section><aside id="raceBoard" hidden></aside><div id="raceFlash" hidden></div><div id="gateGuide" hidden><i>↑</i><b></b></div>');
+ const ui={};for(const id of ['raceClock','raceLap','raceTarget','raceNow','raceDelta','raceStrip','raceBoard','raceFlash','gateGuide'])ui[id]=$(id);
+ const routeButtons='<div class="raceModes" role="group" aria-label="Vliegmodus">'+button('freeFlight','<svg viewBox="0 0 24 24"><path d="M12 12C8 5 2 6 2 12s6 7 10 0 10-6 10 0-6 7-10 0Z"/></svg>Free flight')+button('raceMode','<svg viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-3 2-7 0t-8 0M5 9q4-2 8 0t7 0M10 3v10m5-8v10"/></svg>Race')+'</div><div id="raceOptions"><button id="raceInfo" type="button" aria-label="Parcours kiezen"></button><button id="courseAA" type="button" aria-label="Anti-aliasing voor poorten, pijlen en stippellijn"><span>Anti-aliasing</span><i></i></button></div>';
  function controls(){
   if(!$('raceMode'))return;
   const guest=!!currentTeam&&!currentTeam.host;
@@ -117587,22 +117791,25 @@ function buildCourse(app,gates,point){
    filterAA=!filterAA;keep('courseAA',+filterAA);
    toggle.setAttribute('aria-pressed',String(filterAA));world?.setAA(filterAA);
   };
-  $('raceInfo').textContent=(guest?'Host kiest de modus':'')+(active?(guest?' · ':'')+'Boslus · 26 poorten'+(records[0]?' · PB '+fmt(records[0]):' · ±30 s'):'');
+  const el=$('raceInfo');
+  el.disabled=guest;el.onclick=chooseTrack;
+  el.innerHTML=active?'<b>'+track.title+'</b><small>'+count+' poorten</small><span>'+(guest?'Host':'Kies ›')+'</span>':'Host kiest de modus';
  }
- function resetLap(){
+  function resetLap(){
   splits=new Array(count);showDelta(null);
   lapStart=null;next=0;prevTime=null;lastDraw=0;messageUntil=0;
   ui.raceFlash.hidden=ui.gateGuide.hidden=true;
   if(world&&active)world.select(0);
  }
  function change(value,rev,respawn){
-  previous=null;active=value;epoch=rev;completed=best=last=0;comparison='';
+  if(picker.open)picker.close();
+  previous=null;active=value;epoch=rev;completed=last=0;best=track.session;comparison='';
   resetLap();controls();
   if(world)world.root.enabled=active;
   ui.raceClock.hidden=ui.raceBoard.hidden=!active;
   hud.classList.toggle('racing',active);
   if(respawn){
-   if(mode==='flight'){restart();info(active?'Boslus · Race':'Free flight','De host heeft de modus gewijzigd. Arm opnieuw om te starten.')}
+   if(mode==='flight'){restart();info(active?track.title+' · Race':'Free flight','De host heeft de modus gewijzigd. Arm opnieuw om te starten.')}
    else{started=false;reset()}
   }
  }
@@ -117613,39 +117820,54 @@ function buildCourse(app,gates,point){
   controls();
  }
  function leave(){
-  currentTeam=null;change(false,0,false);
+  currentTeam=null;switchTrack(trackInfo(pref('track','boslus'))||tracks[0]);change(false,0,false);
  }
  // Host chooses the race revision. Old lap reports cannot enter the new heat.
- function report(){return active?[epoch,completed,best]:null}
+// Never compare wall clocks across machines. Each pilot sends local elapsed ms.
+ const liveTime=()=>lapStart===null?0:Math.min(86400000,Math.max(1,Math.floor(performance.now()-lapStart)));
+ const optionalTime=v=>v===0||validTime(v);
+ const validRow=r=>Array.isArray(r)&&r.length>=5&&Number.isSafeInteger(r[1])&&r[1]>=0&&r[1]<=100000&&optionalTime(r[2])&&optionalTime(r[3])&&Number.isSafeInteger(r[4])&&r[4]>=0&&r[4]<=86400000;
+ function report(){return active?[epoch,completed,best,records[0]||0,liveTime(),track.id]:null}
  function accept(g,data){
-  if(!active||!Array.isArray(data)||data[0]!==epoch||!validTime(data[2])||!Number.isSafeInteger(data[1])||data[1]<1||data[1]>100000)return;
-  if(!g.score||g.score[0]!==epoch||g.score[1]<data[1])g.score=[epoch,data[1],data[2]];
+  if(!active||!validRow(data)||data[0]!==epoch||data[5]!==track.id)return;
+  if(!g.score||g.score[0]!==epoch||g.score[1]<=data[1])g.score=data.slice(0,5);
  }
  function broadcast(s){
-  const scores=[[0,completed,best]];
-  if(active)for(const g of s.guests.values())if(g.score?.[0]===epoch)scores.push([g.row[0],g.score[1],g.score[2]]);
+  const scores=active?[[0,completed,best,records[0]||0,liveTime()]]:[];
+  if(active)for(const g of s.guests.values())if(g.score?.[0]===epoch)scores.push([g.row[0],...g.score.slice(1)]);
   s.scores=scores;
-  return [epoch,+active,scores];
+  return [epoch,+active,scores,track.id];
  }
  function sync(s,packet){
   if(!Array.isArray(packet)||!Number.isSafeInteger(packet[0])||packet[0]<epoch||![0,1].includes(packet[1])||!Array.isArray(packet[2]))return;
-  if(epoch!==packet[0])change(!!packet[1],packet[0],true);
-  s.scores=packet[2].slice(0,4).filter(r=>Array.isArray(r)&&Number.isInteger(r[0])&&Number.isInteger(r[1])&&validTime(r[2]));
+  const to=trackInfo(packet[3]??'boslus');if(!to)return;
+  if(epoch!==packet[0]){switchTrack(to);change(!!packet[1],packet[0],true)}
+  if(track!==to)return;
+  s.scores=packet[2].slice(0,4).filter(r=>validRow(r)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<4);
  }
- function board(){
+ let boardAt=0;
+ function board(now){
   const s=currentTeam;
-  let rows;
-  if(s){
-   rows=(s.team||[]).map(([id,n,c])=>{
-    const score=s.scores?.find(row=>row[0]===id);
-    return {name:n,mine:id===s.id,paint:['#d4fc66','#63dafa','#ff9067','#ce99ff'][c],time:id===s.id?best:score?.[2]||0};
-   }).sort((a,b)=>(a.time||Infinity)-(b.time||Infinity));
-  }else rows=records.slice(0,3).map((time,i)=>({name:'Ronde '+(i+1),mine:i===0,time}));
-  const key=JSON.stringify(rows);
-  if(comparison===key)return;
-  comparison=key;
-  ui.raceBoard.innerHTML='<header><b>BOSLUS</b><span>'+(s?'LOBBY':'TOP 3')+'</span></header>'+
-   (rows.length?rows.map((r,i)=>'<div class="'+(r.mine?'myBest':'')+'"><em>'+(i+1)+'</em>'+(s?'<i style="background:'+r.paint+'"></i><b>'+esc(r.name)+'</b>':'')+'<strong>'+fmt(r.time)+'</strong></div>').join(''):'<small>Nog geen rondetijd</small>');
+  if(comparison&&now-boardAt<95)return;
+  boardAt=now;
+  const rows=s?(s.team||[]).map(([id,name,c])=>{
+   const score=s.scores?.find(row=>row[0]===id),mine=id===s.id;
+   return {id,name,c,mine,session:mine?best:score?.[2]||0,pb:mine?records[0]:score?.[3],live:mine?liveTime():score?.[4]};
+  }).sort((a,b)=>(a.session||Infinity)-(b.session||Infinity)||a.id-b.id):[];
+  // Keep the table in place between snapshots. Only update the running clocks.
+  const key=JSON.stringify([track.id,best,records[0],rows.map(r=>[r.id,r.name,r.c,r.session,r.pb])]);
+  if(comparison!==key){
+   comparison=key;
+   ui.raceBoard.innerHTML='<header><b>'+track.title.toUpperCase()+'</b><span>'+(s?'LOBBY':'SOLO')+'</span></header>'+
+    '<div class="selfScore"><span>Sessiebeste</span><strong id="raceBest">'+fmt(best)+'</strong></div>'+
+    '<div class="selfScore"><span>PB</span><strong id="racePB">'+fmt(records[0])+'</strong></div>'+
+    (s?'<table><thead><tr><th>Piloot</th><th>Nu</th><th>Sessie</th><th>PB</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr class="'+(r.mine?'myBest':'')+'"><td><i style="background:'+['#d4fc66','#63dafa','#ff9067','#ce99ff'][r.c]+'"></i>'+esc(r.name)+'</td><td id="livePilot'+r.id+'"></td><td>'+fmt(r.session)+'</td><td>'+fmt(r.pb)+'</td></tr>').join('')+'</tbody></table>':'');
+  }
+  for(const r of rows){
+   const el=$('livePilot'+r.id),value=r.live?fmt(r.live):'—';
+   if(el&&el.textContent!==value)el.textContent=value;
+  }
  }
  function advance(t){
   const ms=lapStart===null?null:Math.round(t-lapStart);
@@ -117656,7 +117878,7 @@ function buildCourse(app,gates,point){
    if(lapStart!==null){
     if(validTime(ms)){
      const record=!records.length||ms<records[0];
-     last=ms;completed++;best=best?Math.min(best,last):last;
+     last=ms;completed++;best=best?Math.min(best,last):last;track.session=best;
      records.push(last);records.sort((a,b)=>a-b);records.length=Math.min(5,records.length);keep(pbKey,JSON.stringify(records));
      ui.raceFlash.textContent=(record?'Nieuw persoonlijk record':'Ronde '+completed)+' · '+fmt(last);
      previous=splits;
@@ -117680,7 +117902,8 @@ function buildCourse(app,gates,point){
   prev.copy(pos);prevTime=t;
  }
  function showGuide(g){
-  arrowVec.set(g.x-pos.x,g.y-pos.y,g.z-pos.z);
+  const eye=armed&&gogglesDelay?delayedPos:pos;
+  arrowVec.set(g.x-eye.x,g.y-eye.y,g.z-eye.z);
   const metres=arrowVec.length()/scale;
   inverse.copy(view).invert().transformVector(arrowVec,arrowVec);
   const {x,y,z}=arrowVec;
@@ -117694,7 +117917,7 @@ function buildCourse(app,gates,point){
   if(!active)return;
   const app=window.parkHandle?.app;
   if(!app)return;
-  if(!world){world=buildCourse(app,gates,point);world.select(next)}
+  if(!world){world=track.mesh=buildCourse(app,gates,point);world.select(next)}
   if(mode!=='flight')return;
   const now=performance.now();
   if(now-lastDraw<40)return;
@@ -117703,10 +117926,10 @@ function buildCourse(app,gates,point){
   set(ui.raceLap,'RONDE '+(completed+1));
   set(ui.raceTarget,next?'POORT '+(next+1)+' / '+count:lapStart===null?'START':'FINISH');
   set(ui.raceNow,lapStart===null?'0:00.000':fmt(Math.max(1,Math.floor(now-lapStart))));
-  set(ui.racePB,'PB  '+fmt(records[0]));
+
   ui.raceStrip.firstChild.style.width=(lapStart===null?0:100*(next||count)/count)+'%';
   if(!ui.raceFlash.hidden&&now>messageUntil)ui.raceFlash.hidden=true;
-  board();showGuide(gates[next]);
+  board(now);showGuide(gates[next]);
  }
  return {routeButtons,controls,join,leave,report,accept,broadcast,sync,resetLap,step,render};
 })();
