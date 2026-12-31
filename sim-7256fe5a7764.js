@@ -117391,15 +117391,26 @@ function makeZigzag(){
   const dx=(u-a)/l,dz=(v-b)/l,c=(l+lo-hi)*.5,sign=i%2?-1:1;
   return [a+c*dx,b+c*dz,1.72,{nx:sign*dz,nz:-sign*dx,r:(l-lo-hi)*.5,rh:scale*1.15,slalom:true}];
  }
- const pts=[
-  [3.68,-2.14,1.75,null,1.25],[4.09,-2.04],[4.40,-1.66,1.85],[4.40,-1.12],
+ // Retrace the same gates and guide points. A return pass has its own split
+ // and only accepts a crossing in the opposite direction.
+ const slalom=[
   gap(0),[4.64,-.05],[4.69,.22],[4.50,.46],[4.12,.54],
   gap(1),[3.17,.60],[2.94,.72],[2.87,.94],
   gap(2),[2.97,1.55],[2.87,1.72],[2.59,1.86],
   gap(3),[1.84,2.04],[1.52,2.12],[1.33,2.36],[1.24,2.65],
-  gap(4),[1.56,3.22],[1.59,3.57,1.83],[1.48,3.84],[1.18,4.0],[.82,3.99],[.57,3.83],[.4,3.50,1.9],
-  [.35,3.06],[.37,2.48,1.95],[.50,1.92],[.78,1.41,1.92],[1.19,.88],[1.45,.31,1.97],
-  [1.71,-.34],[1.96,-1.04,1.74,null,1.02],[1.94,-1.52],[2.06,-1.79,1.55,null,.92],[2.32,-1.93],
+  gap(4)
+ ];
+ const back=slalom.slice().reverse().map(([x,z,h,g])=>
+  g?[x,z,h,{...g,nx:-g.nx,nz:-g.nz,returning:true}]:[x,z]);
+ const pts=[
+  [3.68,-2.14,1.75,null,1.25],[4.09,-2.04],[4.40,-1.66,1.85],[4.40,-1.12],
+  ...slalom,
+  [1.56,3.22],[1.63,3.60,1.83],[1.53,3.94],[1.21,4.19],[.77,4.26,1.88],
+  [.34,4.15],[.08,3.89],[.07,3.61,1.78],[.24,3.43],[.55,3.42],
+  [.92,3.48,1.72,null,.92],[1.22,3.37],[1.36,3.17],
+  ...back,
+  [4.06,-.77],[3.62,-.89,1.84],[3.24,-.79],[2.86,-.68],[2.45,-.61,1.85,null,1.03],
+  [2.16,-.71],[1.96,-1.04,1.74,null,1.02],[1.94,-1.52],[2.06,-1.79,1.55,null,.92],[2.32,-1.93],
   [2.699,-2.005,1.48,{nx:.98,nz:-.198,r:.0465,rh:.091,swing:true}], [3.07,-2.08],[3.37,-2.13]
  ];
  const ids=[],controls=pts.map(([x,z,h],i)=>{
@@ -117727,7 +117738,7 @@ function buildCourse(app,gates,point){
  let filterAA=pref('courseAA','1')!=='0';
 const tracks=[
   {id:'boslus',title:'Boslus',desc:'Lange bochten · open veld',tint:'#6ee4ff'},
-  {id:'zigzag',title:'Zigzag',desc:'Slalom · schommelfinish',tint:'#d4fc66'}
+  {id:'zigzag',title:'Zigzag',desc:'Heen en terug · schommelfinish',tint:'#d4fc66'}
  ];
  function routePreview(track){
   const {gates,point}=makeCourse(track.id),samples=[];
@@ -117746,8 +117757,8 @@ const tracks=[
   return '<svg viewBox="0 0 120 106" aria-hidden="true"><polygon points="'+path+'" stroke="#080f13" stroke-width="6" fill="none"/><polygon points="'+path+'" stroke="'+track.tint+'" stroke-width="2.6" fill="none"/><circle cx="'+x(gates[0])+'" cy="'+y(gates[0])+'" r="4.3" fill="white" stroke="#12242c" stroke-width="2"/></svg>';
  }
  function trackInfo(id){return tracks.find(t=>t.id===id)}
- const courseId=t=>t.id==='zigzag'?'zigzag.v2':t.id;
- const trackKey=t=>t.id+(t.id==='zigzag'?'.v2.times':'.v1.times');
+ const courseId=t=>t.id==='zigzag'?'zigzag.v3':t.id;
+ const trackKey=t=>t.id+(t.id==='zigzag'?'.v3.times':'.v1.times');
  const validTime=n=>Number.isSafeInteger(n)&&n>=4000&&n<=86400000;
  for(const t of tracks){
   t.records=[];t.session=0;t.mesh=null;
@@ -117952,7 +117963,7 @@ const tracks=[
   lastDraw=now;
   const set=(el,text)=>{if(el.textContent!==text)el.textContent=text};
   set(ui.raceLap,'RONDE '+(completed+1));
-  set(ui.raceTarget,gates[next].swing?'FINISH · SCHOMMEL':next?'POORT '+(next+1)+' / '+count:lapStart===null?'START':'FINISH');
+  set(ui.raceTarget,gates[next].swing?'FINISH · SCHOMMEL':next?(gates[next].slalom?(gates[next].returning?'TERUG ':'HEEN '):'POORT ')+(next+1)+' / '+count:lapStart===null?'START':'FINISH');
   set(ui.raceNow,lapStart===null?(messageUntil&&last?fmt(last):'0:00.000'):fmt(Math.max(1,Math.floor(now-lapStart))));
 
   ui.raceStrip.firstChild.style.width=(lapStart===null?0:100*(next||count)/count)+'%';
